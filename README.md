@@ -6,7 +6,9 @@ Public Groww reviews → classified themes → evidence-backed weekly pulse.
 
 The latest local report is `data/pulse/2026-W48.md`, with matching HTML and JSON. Generated reports, downloaded reviews and private runtime state are excluded from this public repository.
 
-The validated 125-word pulse covers 685 reviews and includes three themes, three quotes and three proposed actions. User-directed IDE review is complete for the local preview. Google Docs/Gmail publication is blocked by missing authenticated connectors. The review is AI-assisted, not independent human acceptance.
+The validated 125-word pulse covers 685 reviews and includes three themes, three quotes and three proposed actions. User-directed IDE review is complete for the local preview. Google Docs/Gmail publication remains unverified. The review is AI-assisted, not independent human acceptance.
+
+Authenticated Railway discovery and three dry-run previews passed. Google authorization remains unresolved. Phase 6B includes validated Doc packages, a scoped adapter and durable append checkpoints; the live pilot needs Google OAuth/provisioning and a dedicated existing Doc. See the [connection guide](docs/mcpIntegration.md).
 
 ## Project layout
 
@@ -36,6 +38,8 @@ For installation, configuration and input acquisition, see the [setup guide](doc
 ```sh
 .venv/bin/groww-pulse --config config/phase5.local.yaml check-config
 .venv/bin/groww-pulse --config config/phase5.local.yaml export-pulse data/analyzed/current-pulse
+.venv/bin/groww-pulse --config config/phase6.example.yaml mcp-preflight
+.venv/bin/groww-pulse --config config/phase6.example.yaml prepare-doc data/analyzed/current-pulse
 .venv/bin/pytest -q
 .venv/bin/ruff check src tests
 .venv/bin/mypy src
@@ -51,6 +55,8 @@ For installation, configuration and input acquisition, see the [setup guide](doc
 - [Agent commands](docs/agent.md)
 - [IDE quality completion](phase-reports/phase5-ide-quality-report.md)
 - [Google Docs dependency status](phase-reports/phase6-report.md)
+- [Phase 6A connection verification](phase-reports/phase6a-report.md)
+- [Phase 6B Docs preparation](phase-reports/phase6b-report.md)
 - [Previous setup/history](docs/project-history.md)
 
 Review datasets, runtime archives, database state, credentials and private keys are excluded from version control. Configuration examples contain no secrets.

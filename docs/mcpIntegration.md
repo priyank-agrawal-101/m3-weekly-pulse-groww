@@ -1,10 +1,87 @@
 # Google Docs and Gmail — MCP Discovery
 
-## Current decision
+## Selected Railway connection — December 12, 2026
+
+The user selected [priyank-agrawal-101/google-workspace-mcp](https://github.com/priyank-agrawal-101/google-workspace-mcp). The inspected source revision is `9399b333a4260f8b3e01816c21dd23b05aa36ac6`; deployed source identity must still be verified. The service's `/readyz` returned HTTP 200 and unauthenticated `/mcp` returned HTTP 401. Health does not prove Google authorization.
+
+Phase 6A is implemented in M3 v0.6.0 using official Python `mcp==2.3.0` and its `httpx2` Streamable HTTP transport. The standalone application connects to `https://google-workspace-mcp-production-2af8bdc2.up.railway.app/mcp`, using public HTTPS rather than Railway's internal port 3000. It does not need a local Node server or model-provider calls.
+
+### Run the preview-only preflight
+
+Add the existing Railway **backend** `MCP_BEARER_TOKEN` to M3's ignored `.env`, and save the file. Do not use the admin token, Google OAuth tokens, or a credential-bearing URL. Exported values take precedence; the loader reads only the configured token name, performs no shell expansion, and never logs its value.
+
+```sh
+.venv/bin/groww-pulse --config config/phase6.example.yaml check-config
+.venv/bin/groww-pulse --config config/phase6.example.yaml mcp-preflight
+# Optional alternate private environment file and new evidence destination:
+.venv/bin/groww-pulse --config config/phase6.example.yaml \
+  --env-file .env mcp-preflight --output data/archive/runs/mcp-check.json
+```
+
+Use `config/phase6.example.yaml` directly or copy it to an ignored `config/phase6.local.yaml`. `workspace_mcp` has a credential-free HTTPS `/mcp` endpoint, token environment-variable name, request/run deadlines and byte/call/discovery limits. It is separate from historical `mcp_connections` placeholders. Automatic delivery remains disabled by settings validation.
+
+The command initializes one MCP session, discovers all tools, verifies that the five expected source tools exist, validates planned arguments against deployed input schemas, calls `google_auth_status`, and previews Docs append/Gmail draft/Gmail send using synthetic targets/content. Every write-tool argument set has `dry_run: true` and a false confirmation; the transport blocks other tool calls and payload changes before HTTP dispatch. This protection applies even when the remote server's global dry run is off. No target Doc or real recipient is needed for these previews; they do not check accessibility.
+
+Evidence is a new, private JSON file under `data/archive/runs/mcp/<attempt>/preflight.json`, or the requested new destination. It contains selected structural schemas (excluding descriptions/examples/defaults), safe account/scopes/capability status, preview outcomes, elapsed time and HTTP request count. Account email, tokens, session IDs and raw preview/error bodies are excluded. Existing evidence is never overwritten. No database delivery checkpoint, Doc or Gmail draft is created by this command.
+
+| Status | Meaning | CLI exit |
+| --- | --- | --- |
+| `MCP_PREFLIGHT_READY` | Discovery, validated Google account status and all three previews passed. Does not prove live write capability, target access or full Phase 6/7 acceptance. | 0 |
+| `MCP_PREVIEW_ONLY` | All previews passed, but Google authorization is absent/unvalidated. Provision or renew account authorization on the server. | 3 |
+| `MCP_PREFLIGHT_BLOCKED` | Missing token, denied connection, incompatible schemas, resource limit or tool/transport failure. Inspect the constant error code and retained partial evidence. | 3 |
+
+HTTP 401/403/429/server errors are normalized without body/credential logging. POSTs have no automatic retry; SDK SSE GET resumption remains bounded by request/run limits. Redirects and compressed responses are rejected, TLS verification stays enabled, and proxy/environment credential inheritance is disabled. JSON and SSE body sizes are bounded before SDK parsing. The evidence tool schemas do not expose these connectors to the analysis agent.
+
+### Current server capabilities and remaining delivery work
+
+| Tool | Current boundary |
+| --- | --- |
+| `google_auth_status` | Account/scopes and gates, not credentials or proof of writes. |
+| `google_docs_get_document_info` | Existing-Doc metadata/tabs; no body/layout/sharing inspection. |
+| `google_docs_append_text` | Plain-text append to an existing allowed Doc; no create/replace/formatting. |
+| `gmail_create_draft` | Separate draft creation; no delivery. |
+| `gmail_send_email` | New-message send; no saved-draft ID input or mailbox/status lookup. |
+
+Begin with `mcp:read`, server `DRY_RUN=true`, and write gates disabled. If Google credentials are missing, follow the server's encrypted local-keyring provisioning process with the separate admin token; M3 does not implement Google OAuth/REST. Live work later needs Google consent, MCP write scopes, feature gates, exact target allowlists, stable operation keys and authorized exact actions.
+
+The authenticated Railway check has passed discovery and all three previews. Its `MCP_PREVIEW_ONLY` result reports `AUTH_REQUIRED`, missing Google Docs scope, global dry run on and write gates off. The local server keyring also has no saved Google authorization. See [Phase 6A evidence](../phase-reports/phase6a-report.md).
+
+### Unblock Google authorization
+
+1. In the local `google-workspace-mcp` project (`/Users/priyank/Downloads/Priyank Explore/mcp-server-learning`), complete the README's Desktop OAuth setup: enable the Docs/Gmail APIs, configure the consent/test user and keep client credentials private. Run `npm run auth` and complete Google consent. Keep global dry run on and write gates off for this Docs setup.
+2. On Railway, verify matching Google Desktop client settings and temporarily set `CREDENTIAL_PROVISIONING_ENABLED=true`, keeping write gates off. Obtain the separate admin token and existing credential encryption key from Railway Variables; the backend bearer token cannot provision credentials.
+3. Copy M3's `config/provision.example.env` to `data/private/mcp-provision.env`. Fill the two secret variables privately, select the same keyring account if customized, and set `MCP_PROVISION_CONFIRMED=true` only after reviewing the local account and encrypted upload. From the local server project run `ENV_FILE='/absolute/path/to/M3/data/private/mcp-provision.env' npm run credentials:provision`. The server's command reads the OS keyring and uploads an encrypted envelope; M3 does not handle OAuth tokens.
+4. Disable Railway provisioning immediately afterward and rerun M3's `mcp-preflight`. Check Google connected/validated status and the granted Docs capability. No live write gates need enabling for this check.
+
+### Prepare, preview and append to an existing Doc
+
+`prepare-doc` revalidates the source report and creates a new private package. Without a target it returns `DOC_TARGET_REQUIRED`; it still gives you the exact text to review. With a target, it records a stable logical-week intent/hash/key. A different target or changed content for that week conflicts, preserving duplicate protection.
+
+```sh
+.venv/bin/groww-pulse --config config/phase6.example.yaml \
+  prepare-doc data/analyzed/current-pulse
+# Supply a dedicated existing Doc once available:
+.venv/bin/groww-pulse --config config/phase6.example.yaml \
+  prepare-doc data/analyzed/current-pulse --document 'https://docs.google.com/document/d/YOUR_DOC_ID/edit'
+.venv/bin/groww-pulse --config config/phase6.example.yaml preview-doc PACKAGE_DIR
+```
+
+Review `PACKAGE_DIR/document.txt` and its exact Doc/tab/separator request. `preview-doc` checks metadata and then forces a dry-run append; it cannot mark publication confirmed. Only after the exact action is authorized, enable the server's Docs write scope, append gate and exact Doc allowlist, turn global dry run off, and run:
+
+```sh
+.venv/bin/groww-pulse --config config/phase6.example.yaml \
+  publish-doc PACKAGE_DIR --confirm-append
+```
+
+The explicit flag represents the operator's authorization of the reviewed package; the CLI does not set it for automatic runs. Server policies still apply. A schema-4 atomic claim is saved before dispatch. Confirmed reruns report the saved outcome; changed payloads, in-flight state and unknown outcomes stop rather than append again. Definitive server refusals are recorded separately and do not retry automatically. Back up the database before migration; restore retains publication records. The schema-3 backup and current package are recorded in the [Phase 6B report](../phase-reports/phase6b-report.md).
+
+After a confirmed append, inspect the Doc manually for content, one-page layout and intended recipient access. Full weekly publication requires the documented create/update gaps to be resolved. Phase 7 additionally needs send-existing-draft support or an agreed workflow change and approval-policy alignment. See [implementation plan](implementation-plan.md).
+
+## Historical Phase 0 discovery
 
 **Connector setup is deferred to phases 6–7 at the user's request.** Phase 0 inspected existing tool availability and public candidate source code; it did not install/authenticate a Google server, advertise its runtime schemas, publish a document, or access a mailbox.
 
-Current connected MCP namespaces: GitHub, Alpha Vantage, and Node REPL. No Google Docs/Gmail tools are exposed. Local configuration inspection likewise found no named Google server; table names alone would not prove connectivity even if one existed.
+At Phase 0, connected MCP namespaces were GitHub, Alpha Vantage, and Node REPL. No Google Docs/Gmail tools were exposed. Local configuration inspection likewise found no named Google server; table names alone would not prove connectivity even if one existed. This record predates the selected Railway connection above.
 
 MCP tools inside a development assistant do not automatically become available to a standalone Python application. The project must later have its own reachable authenticated MCP server or a supported managed connector runtime.
 

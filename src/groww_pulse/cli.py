@@ -1,6 +1,7 @@
 """Local review imports, checkpoints, recovery and optional public Apple download."""
 
 import argparse
+import asyncio
 import csv
 import json
 import sqlite3
@@ -46,10 +47,41 @@ def main() -> int:
         "--env-file",
         type=Path,
         default=Path(".env"),
-        help="private provider-key file; read only for model commands",
+        help="private credential file; read only for model/MCP commands",
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check-config")
+    preflight = sub.add_parser(
+        "mcp-preflight",
+        help="authenticate/discover MCP tools and force dry-run previews",
+    )
+    preflight.add_argument(
+        "--output", type=Path, help="new sanitized evidence JSON file"
+    )
+    prepare_doc = sub.add_parser(
+        "prepare-doc",
+        help="prepare an immutable validated plain-text Doc append package",
+    )
+    prepare_doc.add_argument("source", type=Path)
+    prepare_doc.add_argument("--document", help="dedicated existing Doc URL or ID")
+    prepare_doc.add_argument("--tab-id")
+    prepare_doc.add_argument(
+        "--separator", choices=["none", "newline", "blank_line"], default="none"
+    )
+    prepare_doc.add_argument("--output", type=Path, help="new package directory")
+    preview_doc = sub.add_parser(
+        "preview-doc", help="read Doc metadata and preview append"
+    )
+    preview_doc.add_argument("package", type=Path)
+    publish_doc = sub.add_parser(
+        "publish-doc", help="append a reviewed package explicitly"
+    )
+    publish_doc.add_argument("package", type=Path)
+    publish_doc.add_argument(
+        "--confirm-append",
+        action="store_true",
+        help="confirm the exact prepared Doc/tab/text after reviewing the package",
+    )
     sub.add_parser("preview", help="record a foundation checkpoint; no analysis yet")
     sub.add_parser("import-reviews", help="sanitize exports and select reporting data")
     discovery = sub.add_parser(
@@ -137,6 +169,26 @@ def main() -> int:
             print(json.dumps({"status": "RESTORED"}))
             return 0
         settings = load_settings(args.config)
+        if args.command == "mcp-preflight":
+            from groww_pulse.integrations.mcp_client import WorkspacePreflight
+
+            if settings.workspace_mcp is None:
+                print(json.dumps({"error": "MCP_NOT_CONFIGURED"}), file=sys.stderr)
+                return 2
+            destination = args.output or (
+                settings.output_dir / "mcp" / uuid4().hex / "preflight.json"
+            )
+            if destination.exists():
+                raise FileExistsError("preflight evidence must be a new file")
+            result = asyncio.run(
+                WorkspacePreflight(settings.workspace_mcp).run(args.env_file)
+            )
+            destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with destination.open("x") as stream:
+                destination.chmod(0o600)
+                stream.write(json.dumps(result, indent=2) + "\n")
+            print(json.dumps({**result, "evidence_path": str(destination)}))
+            return 0 if result["status"] == "MCP_PREFLIGHT_READY" else 3
         if args.command in {"discover-themes", "analyze", "select-evidence"}:
             load_model_environment(args.env_file)
         if args.command == "agent-pulse" and args.replay is None:
@@ -184,7 +236,57 @@ def main() -> int:
             print(json.dumps(result))
             return 0
         store = Store(settings.database)
-        if args.command == "export-pulse":
+        if args.command == "prepare-doc":
+            from groww_pulse.integrations.google_docs import prepare_document
+
+            print(
+                json.dumps(
+                    prepare_document(
+                        store,
+                        settings,
+                        args.source,
+                        args.document,
+                        args.tab_id,
+                        args.separator,
+                        args.output,
+                    )
+                )
+            )
+        elif args.command in {"preview-doc", "publish-doc"}:
+            from groww_pulse.integrations.google_docs import GoogleDocs, load_package
+
+            if settings.workspace_mcp is None:
+                print(json.dumps({"error": "MCP_NOT_CONFIGURED"}), file=sys.stderr)
+                return 2
+            if args.command == "publish-doc" and not args.confirm_append:
+                print(
+                    json.dumps({"error": "DOC_CONFIRMATION_REQUIRED"}), file=sys.stderr
+                )
+                return 2
+            manifest, request = load_package(store, settings, args.package)
+            result = asyncio.run(
+                GoogleDocs(
+                    settings.workspace_mcp,
+                    store,
+                    manifest,
+                    request,
+                    live=args.command == "publish-doc",
+                ).run(args.env_file)
+            )
+            destination = (
+                settings.output_dir / "doc-checks" / uuid4().hex / "result.json"
+            )
+            destination.parent.mkdir(parents=True, mode=0o700)
+            with destination.open("x") as stream:
+                destination.chmod(0o600)
+                stream.write(json.dumps(result, indent=2) + "\n")
+            print(json.dumps({**result, "evidence_path": str(destination)}))
+            return (
+                0
+                if result["status"] in {"DOC_PREVIEW_READY", "DOC_APPEND_CONFIRMED"}
+                else 3
+            )
+        elif args.command == "export-pulse":
             print(json.dumps(export_pulse(store, settings, args.source)))
         elif args.command == "agent-pulse":
             result = run_agent(

@@ -1,0 +1,206 @@
+{
+  "source": "Railway tools/list, 2026-12-12, protocol 2025-11-25",
+  "tools": [
+    {
+      "name": "google_auth_status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gmail_create_draft",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 100000000
+          },
+          "cc": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "bcc": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "reply_to": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "confirm_create_draft": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gmail_send_email",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 100000000
+          },
+          "cc": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "bcc": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            }
+          },
+          "reply_to": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "confirm_send": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "google_docs_get_document_info",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "tab_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "google_docs_append_text",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "tab_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000000
+          },
+          "separator": {
+            "type": "string",
+            "enum": [
+              "none",
+              "newline",
+              "blank_line"
+            ]
+          },
+          "confirm_append": {
+            "type": "boolean"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "document_id",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

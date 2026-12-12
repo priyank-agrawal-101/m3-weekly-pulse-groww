@@ -2,7 +2,31 @@
 
 ## Current implementation — December 12, 2026
 
-User-directed IDE completion now includes a source-first AI review, 16 audited corrections, all 685 reviews accounted for, and a validated 125-word pulse. This is a separate review pass by the same assistant, not independent human acceptance. See [IDE quality report](../phase-reports/phase5-ide-quality-report.md). Groq dynamic tools were tested; its final response was quota blocked. No further Groq calls are required for the selected local IDE workflow. Phase 6's local document package is prepared, while Google Docs/Gmail connection and external publication remain unresolved; see [Phase 6 status](../phase-reports/phase6-report.md).
+User-directed IDE completion now includes a source-first AI review, 16 audited corrections, all 685 reviews accounted for, and a validated 125-word pulse. This is a separate review pass by the same assistant, not independent human acceptance. See [IDE quality report](../phase-reports/phase5-ide-quality-report.md). Groq dynamic tools were tested; its final response was quota blocked. No further Groq calls are required for the selected local IDE workflow. Phase 6's local document package is prepared. The user has now selected their Railway-hosted Google Workspace MCP server; readiness and unauthenticated denial were checked, but authenticated discovery, Google account access and external publication remain unverified. The earlier [Phase 6 report](../phase-reports/phase6-report.md) records the pre-selection status; the updated integration plan below supersedes its setup dependency description.
+
+### Selected Google Workspace MCP — December 12, 2026
+
+- **Repository:** [priyank-agrawal-101/google-workspace-mcp](https://github.com/priyank-agrawal-101/google-workspace-mcp), inspected commit `9399b333a4260f8b3e01816c21dd23b05aa36ac6`. References: [README](https://github.com/priyank-agrawal-101/google-workspace-mcp/blob/9399b333a4260f8b3e01816c21dd23b05aa36ac6/README.md), [registered tools](https://github.com/priyank-agrawal-101/google-workspace-mcp/blob/9399b333a4260f8b3e01816c21dd23b05aa36ac6/src/server.ts), and [Railway settings](https://github.com/priyank-agrawal-101/google-workspace-mcp/blob/9399b333a4260f8b3e01816c21dd23b05aa36ac6/examples/railway.env.example).
+- **Service:** `https://google-workspace-mcp-production-2af8bdc2.up.railway.app/`.
+- **MCP transport:** authenticated Streamable HTTP at `https://google-workspace-mcp-production-2af8bdc2.up.railway.app/mcp`. The service root and health endpoint are not MCP endpoints. Railway's internal `PORT` is `3000`; the Python client uses public HTTPS on port 443, without `:3000`.
+- **Observed readiness:** `GET /readyz` returned HTTP 200 with `{"status":"ok"}`. Source checks storage/credential-file loading and SQLite access; missing Google credentials are a valid preview-only state. This does not establish Google authorization or tool availability.
+- **Observed access control:** unauthenticated `GET /mcp` returned HTTP 401, `UNAUTHORIZED`, with `Bearer realm="google-workspace-mcp"`. Bearer mode is indicated by that challenge; confirm deployed settings during setup. No authenticated MCP calls or Google writes were made for this plan update. The deployed code revision has not been matched to the inspected repository commit.
+
+The five tools below are documented and registered in the inspected source. Their deployed `tools/list` schemas and results must still be captured during Phase 6.
+
+| Tool | Documented inputs | Supported behavior and M3 boundary |
+| --- | --- | --- |
+| `google_auth_status` | Strict empty object `{}`. | Validated Google account/scopes and safety settings; never credentials. Use as preflight, not proof of a successful write. |
+| `google_docs_get_document_info` | `document_id` accepts an ID or standard Docs URL; optional `tab_id`. | Title, URL, revision and tab metadata. No document body, page layout or sharing inspection. |
+| `google_docs_append_text` | `document_id`, `text`; optional `tab_id`, `separator`, `dry_run`, `confirm_append`, `idempotency_key`. | Plain-text append to an existing Doc. No create, replace or formatting operation. Separator is `none`, `newline` or `blank_line` (default), prefixed exactly without inspecting existing content. |
+| `gmail_create_draft` | `to`, `subject`, `body`; optional `cc`, `bcc`, `reply_to`, `dry_run`, `confirm_create_draft`, `idempotency_key`. | Create/preview a plain-text draft without delivery. Live draft creation is still an external write. |
+| `gmail_send_email` | Same email fields; `confirm_send` replaces the draft confirmation. | Send/preview a new plain-text email. No `draft_id` input, send-existing-draft, mailbox search or message-status tool. |
+
+Results contain JSON text and `structuredContent`; a result with `status: error` also sets MCP `isError`. Normalize both representations, validate confirmed references and distinguish previews from live success. Schema maximums are not operational limits: the README defaults include 20 recipients, 998 subject UTF-8 bytes, 100000 body UTF-8 bytes, 20000 inserted Unicode code points, a 15000 ms Google request deadline and 20 send reservations per rolling hour. Confirm actual runtime limits and enforce them before dispatch.
+
+**Authentication and deployment prerequisites:** use a private backend `MCP_BEARER_TOKEN` in the `Authorization: Bearer ...` header; never commit it or pass it to the analysis model. Begin with `MCP_BEARER_SCOPES=mcp:read`, global `DRY_RUN=true`, and draft/send/append gates disabled. Live Docs needs `mcp:write:docs`; live Gmail needs `mcp:write:gmail`, in addition to Google consent, the relevant feature gate and exact target allowlists. The separate `MCP_ADMIN_TOKEN` is for credential provisioning and cannot call MCP tools. If credentials are absent, follow the server's documented local-keyring encrypted provisioning procedure, temporarily enabling provisioning with write gates off and disabling it afterward. Keep the encryption key in Railway variables and encrypted credentials/SQLite on a persistent `/data` volume with one replica. M3 does not implement Google OAuth or REST as a fallback.
+
+**Capability decisions before full delivery:** the selected server can support a bounded existing-Doc append pilot and separate draft/direct-send operations. It cannot yet satisfy automatic weekly Doc creation/update, body/layout/access verification, or sending the recorded draft. Full primary acceptance retains those requirements. Extend the selected server for missing capabilities, or explicitly agree and document a narrower product workflow before changing acceptance. Its live-tool descriptions require approval of the exact target/content and confirmation flags; the current automatic-delivery requirement must be reconciled with that server/host approval contract before unattended sending is enabled. A `confirm_*` boolean alone is not evidence of approval.
 
 ## Current output navigation
 
@@ -20,8 +44,9 @@ Groq discovery/classification, exact evidence, deterministic weekly metrics,
 versioned caching, shared budgets and human-label evaluation. Live verification
 and human acceptance gates are tracked in [phase3-report.md](../phase-reports/phase3-report.md).
 Phase 3 is not accepted solely because software checks pass. Phase 4 pulse generation and Phase 5 agent software are locally verified; independent
-quality acceptance and live agent evaluation remain pending. Google connector setup
-and delivery remain deferred to phases 6–7.
+quality acceptance and live agent evaluation remain pending. A Railway Google Workspace
+MCP server is selected; authenticated setup and the documented capability gaps are
+the next Phase 6–7 dependencies. Selection/readiness do not mean delivery is complete.
 
 Work through one phase at a time. Before coding a component, explain its purpose and inspect the relevant inputs. At the end, demonstrate the output, run appropriate checks, and record the learning and decisions. Create further files only as their responsibilities become necessary; do not scaffold the entire target repository at once.
 
@@ -39,8 +64,8 @@ Implementation phase numbers are sequencing labels. The product's **Phase 2** sc
 | 3 | Theme analysis and evidence | Primary | At most 5 stable themes, current-week counts, and anonymous evidence references. |
 | 4 | Balanced pulse and validation | Primary | A local one-page pulse of at most 250 words with supported quotes and actions. |
 | 5 | Bounded evidence agent | Primary / learning | Inspectable read-only tool calls that produce a grounded pulse. |
-| 6 | Google Docs through MCP | Primary | A verified weekly document and URL. |
-| 7 | Gmail draft, automatic sending, and full run | Primary | Configured end-to-end delivery with persistent send status. |
+| 6 | Railway MCP connection and Google Docs | Primary | Authenticated discovery and an existing-Doc append pilot, then full weekly publication after capability gaps are resolved. |
+| 7 | Gmail draft, sending, and full run | Primary | Verified draft workflow and end-to-end delivery after send-draft capability and approval-policy alignment. |
 | 8 | Reliability and expanded evaluation | Secondary | Evaluated recovery, reruns, privacy, and quality behavior. |
 | 9 | Weekly trends and sentiment | Secondary | Theme and product/theme sentiment comparisons with coverage caveats. |
 | 10 | Product / Growth analysis | Secondary | Journey mapping, feature-request tracking, and recurring positive experiences. |
@@ -94,7 +119,7 @@ Profile parsing, database work, model requests, agent overhead, rendering, and M
 
 **Goal:** establish a feasible path for real reviews and MCP delivery before investing in connector-specific code.
 
-**Phase 0 record:** completed within the user-clarified scope. Direct public review download replaces the need for a user-supplied export; candidate Google tool/source inspection is recorded, and live connector setup is intentionally deferred. See [phase0-report.md](../phase-reports/phase0-report.md), [dataContracts.md](dataContracts.md), [mcpIntegration.md](mcpIntegration.md), [techStack.md](techStack.md), and [performance.md](performance.md). Generated evidence lives under `artifacts/phase0/`, actual reviews under `data/normalized/<snapshot-id>/`, and utilities under `scripts/`.
+**Phase 0 record:** completed within the user-clarified scope. Direct public review download replaces the need for a user-supplied export; candidate Google tool/source inspection was recorded and live connector setup was deferred at that time. The selected Railway service above now defines the Phase 6–7 setup work. See [phase0-report.md](../phase-reports/phase0-report.md), [dataContracts.md](dataContracts.md), [mcpIntegration.md](mcpIntegration.md), [techStack.md](techStack.md), and [performance.md](performance.md). Generated evidence lives under `artifacts/phase0/`, actual reviews under `data/normalized/<snapshot-id>/`, and utilities under `scripts/`.
 
 ### Work
 
@@ -127,7 +152,7 @@ Local foundation work can now use the actual sanitized snapshot. Live publicatio
 
 1. Create a minimal Python package and CLI using the selected supported runtime and dependency tooling. Generate a lockfile after dependency selection.
 2. Add typed configuration for input paths, reporting week, `Asia/Kolkata`, historical weeks, model settings, storage, MCP connections, and delivery mode.
-3. Default development runs to local preview. Automatic delivery is enabled deliberately after recipient configuration and delivery checks; it will not require a fresh per-run approval afterward.
+3. Default development runs to local preview. The intended automatic-delivery mode is enabled only after recipient configuration, delivery checks and explicit alignment with the selected server/host approval policy. The existing server requires approved exact live actions; do not enable unattended delivery by setting confirmation flags automatically.
 4. Define initial contracts for `SourceManifest`, `Review`, `Run`, and stage status. Add analysis and pulse contracts when those components are built.
 5. Create SQLite storage for run metadata and sanitized review records. Separate logical weekly report identity from execution/revision identity.
 6. Add secret/artifact exclusions and logs containing stage, counts, references, and sanitized error codes rather than source text or authenticated payloads.
@@ -291,66 +316,87 @@ Inspect excerpts for specificity and context. Generic feedback may remain in ana
 
 Offline replay verifies these mechanics; live model quality and the final baseline-quality gate remain pending.
 
-## 9. Phase 6 — Publish to Google Docs through MCP
+## 9. Phase 6 — Connect Railway MCP and publish to Google Docs
 
-**Depends on:** phase 5 validated pulse and a usable Docs MCP connection from phase 0.
+**Depends on:** phase 5 validated pulse, private backend access to the selected `/mcp` endpoint, Google Docs authorization, and an existing permitted document for the append pilot. Full weekly publication also requires resolution of the missing create/update capabilities.
 
-### Work
+### 6A. Authenticate and verify capabilities without writes
 
-1. Implement the configured MCP client and capability discovery using actual selected server tool schemas and transport.
-2. Map application document operations through a Docs adapter. Normalize document references, URLs, and connector errors.
-3. Record publication intent before writing, then checkpoint confirmed document creation/update. Use logical weekly report identity and saved document IDs rather than title uniqueness.
-4. Publish the canonical pulse with compact readable formatting. Inspect one-page layout and content/readback where supported; document manual verification if necessary.
-5. Verify recipient access where possible. Do not make the document public automatically; the later email will include the full pulse even when link access cannot be verified.
-6. Exercise a document update/rerun and a mocked ambiguous creation outcome before relying on unattended retry behavior.
-7. Reuse authenticated MCP sessions where supported, bound tool-result payloads and call timeouts, and measure publication latency separately from analysis. Reconnection must preserve existing intent/state instead of automatically repeating writes.
+**Implementation status:** v0.6.0's authenticated Railway connection discovered all five tools and passed all three previews (seven HTTP requests, 5.192 seconds, protocol `2025-11-25`). The result is `MCP_PREVIEW_ONLY`: the bearer token works, but Google returns `AUTH_REQUIRED`, global dry run is on and write gates are off. The local server has no saved Google authorization either. Google OAuth/encrypted provisioning remain prerequisites; no external write occurred. See [Phase 6A report](../phase-reports/phase6a-report.md) and [connection commands](mcpIntegration.md).
 
-**Files:** `integrations/mcp_client.py`, `integrations/google_docs.py`, initial `delivery.py`, `tests/test_mcp_adapters.py`, expanded run-state records, and verified setup/tool details in `docs/mcpIntegration.md`.
+1. Add typed project connection settings for endpoint, transport, bearer-token environment-variable name, bounded timeouts and payload limits. Store secrets only in ignored local environment files; public examples contain names/placeholders. Select a compatible Python MCP SDK and verify Streamable HTTP JSON/SSE support against this server before adding/pinning the dependency. Reuse the server; no local Node server or Google OAuth implementation is required in M3.
+2. Connect from the standalone Python application, initialize MCP and capture sanitized `tools/list` schemas. Compare all five source tools with the deployed contract; record server version and deployed revision when obtainable. Do not treat tools available in the IDE as an application connection.
+3. With `mcp:read`, global dry run enabled and write gates off, call `google_auth_status`. Record validated account/scopes and policy gates without logging tokens or personal account details in public artifacts. If authorization is missing, finish the documented encrypted provisioning setup before any live action.
+4. Exercise `dry_run=true` previews for append, draft and send using non-sensitive test content. A preview does not establish target access, Google write permissions or a sent message. Use `google_docs_get_document_info` for the supplied test Doc only after Google authorization is verified.
+5. Normalize JSON/structured results, MCP errors, HTTP 401/403/429/5xx, and connection failures. Reads may have bounded retries; external writes have no automatic retries. Test that `status: dry_run` and `isError` can never advance live-delivery checkpoints.
 
-**Learning checkpoint:** inspect the discovered create/update tool schemas and a sanitized result. Trace how the application adapter maps a domain operation to an MCP call without bespoke Google REST wiring.
+### 6B. Existing-document append pilot
+
+**Implementation status:** `prepare-doc`, `preview-doc`, explicit `publish-doc`, a scoped Docs adapter and schema-4 durable publication records are implemented and tested against captured deployed schemas. The selected 125-word pulse has a local immutable package with status `DOC_TARGET_REQUIRED`. Live metadata/append still requires Google authorization and a supplied dedicated Doc URL. See [Phase 6B report](../phase-reports/phase6b-report.md).
+
+1. Configure a dedicated, preferably empty Google Doc ID/URL supplied or created manually outside M3. Normalize it, select a tab when needed, and obtain metadata with `google_docs_get_document_info`. Map the reporting week to that stored document reference. The current tool cannot create a weekly document or prove it is empty.
+2. Render the canonical selected pulse as plain text, preserving its content and 250-word validation. Use `separator: none` for a known empty pilot document; choose any separator explicitly because the server does not inspect existing body text. HTML styling is not supported by append.
+3. Prepare the exact target/tab/text for review before a live call. After authorization, enable only Docs write scope, `DOCS_APPEND_ENABLED=true`, exact `DOCS_ALLOWED_DOCUMENT_IDS`, and `DRY_RUN=false`; then supply `confirm_append=true`, `dry_run=false` and a persisted stable `idempotency_key`.
+4. Save logical-week publication intent, exact payload hash, target/tab and operation key before dispatch; checkpoint confirmed outcome/reference afterward. Reuse the same key for the identical action only. A successful same-key rerun must not append again; a changed payload must conflict or require a separately authorized revision operation. Do not append a replacement report blindly.
+5. Inspect the Doc manually for exact content, one-page layout and intended recipient access. Metadata cannot perform body readback, formatting or sharing verification. Record manual findings or unresolved limitations, and never make the Doc public automatically.
+6. Test same-key replay, changed-payload conflict, disabled gates, disallowed Doc, concurrent intent and timeout/crash after dispatch using mocks. On `OUTCOME_UNKNOWN` or an ambiguous transport failure, stop before Gmail and inspect the external Doc; preserve the key/state rather than create a new attempt automatically.
+
+### 6C. Close the full-publication capability gaps
+
+1. Extend the selected MCP server, in its own repository, for weekly Doc creation and controlled replacement/update if the original automatic workflow is retained. Add body readback, formatting/layout and access-inspection capabilities as needed, with server-side authorization and idempotency tests; otherwise record manual verification limits explicitly.
+2. Discover the extended runtime schemas before implementing adapter calls. Add no invented create/update tool names or bespoke Google REST fallback to M3.
+3. Align any proposed existing-Doc/manual workflow change with `problemStatement.md`, `architecture.md`, `mcpIntegration.md` and UX/acceptance documents before treating it as full completion. The pilot alone does not change the primary scope.
+
+**Files:** `integrations/mcp_client.py`, `integrations/google_docs.py`, initial `delivery.py`, typed settings/examples, dependency lock, `tests/test_mcp_adapters.py`, expanded storage/run-state records, and updated `docs/mcpIntegration.md`/Phase 6 evidence. Create files only when implementation begins. Server extensions are separate work in `google-workspace-mcp`.
+
+**Learning checkpoint:** trace an actual authenticated schema and dry-run result, then explain the difference between readiness, Google auth status, metadata, append and full weekly publication. Keep external writes under the deterministic coordinator; the evidence agent gets no Google write tools.
 
 ### Exit checks
 
-- [ ] A real pulse is published through MCP with a confirmed document reference and URL.
-- [ ] The content matches the canonical pulse and the one-page result has been inspected, or a connector limitation is explicitly recorded as remaining verification work.
-- [ ] A failed/unknown publication does not proceed to email creation and does not blindly create another document.
-- [ ] Connection/tool-call limits and publication timing are recorded; session reuse does not change publication/reconciliation correctness.
+- [x] Standalone Python client and all three forced-preview paths pass offline JSON/SSE integration, refusal and privacy checks.
+- [x] Authenticated Railway discovery and all three previews succeed with sanitized evidence and no external writes.
+- [ ] Google authorization is validated after encrypted provisioning; Docs capability is available for the pilot.
+- [x] Canonical pulse preparation, scoped Docs adapter, payload conflicts, atomic claims, replay and unknown-outcome recovery pass offline checks.
+- [ ] A real selected pulse is appended through MCP to a permitted existing Doc, with confirmed reference/URL and manual content/layout/access findings.
+- [ ] Same-key reruns avoid duplicate append; changed content and unknown outcomes stop before Gmail.
+- [ ] Connection/result limits, publication timing and confirmed operation state are recorded and preserved across restarts.
+- [ ] Missing automatic create/update capabilities are implemented and verified, or a narrower workflow is explicitly agreed and documented. An append pilot is reported separately from full Phase 6 acceptance.
 
-## 10. Phase 7 — Create the Gmail draft, send, and complete the weekly run
+## 10. Phase 7 — Gmail draft workflow, sending, and full weekly run
 
-**Depends on:** phase 6 publication plus a verified Gmail draft-to-send path and configured recipient. A draft-only connector cannot satisfy this phase.
+**Depends on:** Phase 6 publication, Gmail authorization, a configured allowed recipient and approved live-action policy. The current five-tool server permits draft creation and direct new-message sending, but does not meet the recorded-draft sending requirement.
 
 ### Work
 
-1. Implement draft creation, sending that recorded draft, and available status lookup through the Gmail MCP adapter.
-2. Build the subject and escaped body from the canonical pulse and confirmed Doc link. Store content hashes and target configuration references without publishing recipient information in examples/logs.
-3. Connect the full workflow: configuration → prepared reviews → agent analysis → validation → Doc publication → draft creation → sending → run summary.
-4. Save intent and confirmed references before/after each external step. Acquire a logical-week delivery lock/lease to prevent concurrent writers.
-5. Implement missing-recipient/capability checks, no-data/validation stops, partial completion, and unknown-send outcomes before enabling live sending.
-6. Prevent automatic duplicate emails for an already-sent week, even if model/input revisions change. Support an explicit intentional resend path and documented published-document revision behavior.
-7. Use mocked failures to verify timeout, crash-after-send, and rerun paths. Then perform a small configured live run that creates the draft and automatically sends it to the intended recipient.
-8. Return the Doc URL, draft/message references where available, actual accepted/rejected/unknown status, coverage summary, and completed stages.
-9. Complete the pre-delivery release gate: passing engineering checks, versioned AI evaluation, representative preview performance/usage results, and a backup/restore check preserving delivery references.
-10. Record a release manifest tying code, dependency lock, model/prompt, schema, taxonomy, quality policy, and non-secret configuration versions to each run. Document rollback compatibility and a controlled preview check before enabling a changed release.
-11. Document operator actions for inspecting failures, restoring/resuming, connector authentication expiry, stale/partial sources, and unknown sends. Provide stage progress and actionable run summaries; do not make monitoring dependent on a successfully sent email.
-12. Update UX, edge-case, and memory documents with partial delivery, duplicate-send protection, ambiguous outcomes, and recovery behavior. Keep their expected statuses consistent with the implemented workflow.
+1. Implement `gmail_create_draft` previews and, after exact-action authorization, live draft creation using `confirm_create_draft=true`, a stable key and the Gmail write scope/gate/recipient allowlist. Capture the actual draft reference; a draft is not a sent email.
+2. Implement `gmail_send_email` preview parsing as a separate operation. It accepts recipients, subject and plain-text body, not a draft ID. Do not claim that sending the same body with this tool sends the saved draft. Keep direct live send outside the primary recorded-draft workflow unless a workflow change is explicitly agreed and documented.
+3. Extend the selected server with a send-existing-draft operation and suitable reconciliation/status capabilities to preserve the original scope. Verify actual runtime schemas and server-side retry/idempotency semantics before integrating. Until then, report the capability dependency and stop at a draft or preview.
+4. Resolve the automatic-delivery policy before implementation enables it. The server currently requires approved final recipients/subject/body and confirmation flags. Retain an exact-action review for initial live demonstrations; unattended delivery requires an explicitly agreed server/host policy and corresponding implementation/tests, not fabricated confirmation. Update related requirements when a workflow change is agreed.
+5. Build a plain-text subject/body from the canonical pulse and confirmed Doc URL; avoid sending HTML markup as text. Persist payload hashes, target configuration references and separate draft/send keys without committing recipient details. Enable `GMAIL_DRAFT_ENABLED` and `EMAIL_SEND_ENABLED` only for their respective approved operations, with `mcp:write:gmail`, exact recipient allowlists and global dry run off.
+6. Connect the full intended workflow only after capability/policy gates pass: configuration → reviews → analysis → validation → Doc publication → recorded draft → send that draft → summary. Reuse the selected local pulse for connector verification without another Groq run. Save intent/confirmed references around each effect and use one logical-week delivery lock/lease.
+7. Stop on no-data, failed validation, missing account/scope/recipient/capability, unknown publication or unapproved action. Prevent duplicate sends for an already-sent week even when content/model changes; deliberate resend needs its own authorization and recorded identity.
+8. Test definitive failures and `OUTCOME_UNKNOWN`, crash-after-send, same-key replay, payload conflict, concurrent runs, auth expiry and persistent-state recovery. The inspected server has zero automatic Google write retries and preserves ambiguous operations in SQLite. M3 must also avoid transport-driven write retries. Reconcile manually when no status tool exists; never infer failure from a timeout or service restart, delete uncertain operation records or mint a new key to bypass duplicate protection.
+9. After the preceding gates, perform a small authorized live run and capture Doc/draft/message references and accepted/rejected/unknown status separately. Accepted sending is not proof of recipient receipt. A saved draft plus a separately sent new message does not satisfy recorded-draft acceptance.
+10. Complete the pre-delivery release gate: engineering checks, versioned AI evaluation, representative preview performance/usage results, and backup/restore verification preserving both M3 delivery state and the server's `/data` operation history. Server idempotency is scoped by account/tool/key; M3's logical-week guard remains necessary across revisions, keys and account changes.
+11. Record release versions for M3, dependencies, schemas, model/prompts, taxonomy, quality policy, selected server/deployed contract and non-secret configuration. Document inspect/resume/rollback, token rotation, encrypted credential expiry/provisioning and one-replica volume-backed restarts without erasing external-effect history.
+12. Update README, MCP, UX, edge-case, memory and operations documents with the actual workflow and unresolved limits. Report engineering, Google authorization, previews, manual verification and live delivery separately.
 
-**Files:** `integrations/gmail.py`, completed `delivery.py` and `workflow.py`, expanded `storage.py`, CLI delivery/resume options, `tests/test_delivery_recovery.py`, and README/MCP/evaluation updates.
+**Files:** `integrations/gmail.py`, completed `delivery.py`/`workflow.py`, expanded settings/storage, CLI preflight/preview/delivery/resume options, `tests/test_delivery_recovery.py`, and documentation/release updates. Send-draft/status and any approval-policy extensions belong in the server repository first.
 
-**Learning checkpoint:** explain why a draft is not a sent email, accepted sending is not proof of receipt, and a local database cannot guarantee exactly-once Google operations. Demonstrate a resumed partial run without a duplicate send.
+**Learning checkpoint:** explain preview vs draft vs direct send vs sending a saved draft, Google scopes vs MCP scopes, and application vs server duplicate protection. Demonstrate a resumed partial run without duplicate delivery.
 
 ### Primary completion checks
 
-- [ ] A real weekly pulse follows the complete agreed primary flow through Google Docs and automatic Gmail sending via MCP.
-- [ ] Both document and email contain the same validated balanced pulse and a clear Doc link.
-- [ ] No per-run approval is required once configured; preview remains an explicit non-delivery mode.
-- [ ] Invalid/no-data runs do not write externally; failed/unknown outcomes are reported accurately.
-- [ ] Reruns and ambiguous sends do not trigger blind duplicate sends.
-- [ ] The learner can explain the data pipeline, grounded agent, MCP tools, and recorded delivery state.
-- [ ] Engineering, AI-quality, performance/budget, and recovery gates pass before automatic delivery is enabled.
-- [ ] A versioned release and usable inspect/resume/rollback guide exist; restoring state does not erase duplicate-send protection.
+- [ ] A real weekly pulse completes the agreed Google Docs and Gmail recorded-draft workflow through discovered MCP capabilities; any agreed scope change is reflected in the requirements first.
+- [ ] Document and email contain the same validated balanced pulse and confirmed Doc link, with body/layout/access verification or explicit remaining limitations.
+- [ ] The intended no-per-run-approval automatic mode has an explicitly agreed and implemented server/host authorization policy; otherwise report an approved manual pilot only. Preview remains non-delivery.
+- [ ] Invalid/no-data/unapproved runs do not write; missing capabilities, failed/unknown outcomes and partial success are reported accurately.
+- [ ] Reruns, ambiguous sends and server/client restarts do not cause blind duplicate writes or sends.
+- [ ] The learner can explain the pipeline, agent, five current MCP tools, any verified extensions and recorded delivery state.
+- [ ] Engineering, AI-quality, performance/budget and recovery gates pass before automatic delivery is enabled.
+- [ ] A versioned release and inspect/resume/rollback guide exist; restoration preserves both application and server duplicate protection.
 
-Primary delivery is not complete if only a draft exists, a tool is unavailable, real source evidence is absent, or the send outcome remains unknown. Record the unresolved condition while continuing independent local work.
+Primary delivery remains incomplete if only a preview/draft exists, a required capability is absent, the workflow/authorization decision is unresolved or a live outcome is unknown. Continue independent local work while recording these dependencies.
 
 ## 11. Phase 8 — Expand reliability, quality, and evaluation
 
@@ -505,7 +551,7 @@ Primary delivery is not complete if only a draft exists, a tool is unavailable, 
 ### Dependency rules
 
 - Phases 1–5 can progress while Google access is unresolved, using real reviews when available and labeled fixtures for local mechanics.
-- Phase 6 requires a compatible Docs MCP path; phase 7 requires Gmail draft-to-send capability and recipient configuration.
+- Phase 6 starts with authenticated Railway discovery and an allowed existing-Doc append pilot; full publication requires the documented create/update and verification gaps to be resolved. Phase 7 requires send-existing-draft capability, recipient configuration and explicit alignment of automatic-delivery approval policy.
 - Weekly comparisons require enough comparable data, not merely elapsed project time.
 - Product Phase 2 features require their own detailed contracts; they are not prerequisites for primary completion.
 - Account setup or a missing external capability is an unresolved dependency, not evidence that a phase passed. Continue unaffected work and record the actual limit.

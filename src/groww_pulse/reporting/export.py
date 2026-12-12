@@ -29,7 +29,10 @@ def atomic_write(path: Path, content: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def export_pulse(store: Store, settings: Settings, source: Path) -> dict[str, Any]:
+def load_validated_pulse(
+    store: Store, settings: Settings, source: Path
+) -> tuple[Pulse, dict[str, Any]]:
+    """Recheck the canonical report against immutable source evidence."""
     source = source.resolve()
     pulse = Pulse.model_validate_json((source / "pulse.json").read_text())
     recorded = json.loads((source / "validation.json").read_text())
@@ -61,6 +64,12 @@ def export_pulse(store: Store, settings: Settings, source: Path) -> dict[str, An
                 for q in tools.candidates
             ):
                 raise ValueError("EXPORT_ACTION_EVIDENCE_REQUIRED")
+    return pulse, checked
+
+
+def export_pulse(store: Store, settings: Settings, source: Path) -> dict[str, Any]:
+    source = source.resolve()
+    pulse, checked = load_validated_pulse(store, settings, source)
     year, week, _ = pulse.week_start.isocalendar()
     label = f"{year}-W{week:02}"
     output = settings.pulse_dir

@@ -47,6 +47,13 @@ MIGRATIONS = (
         "PRIMARY KEY(analysis_id,store,review_ref))",
         "CREATE INDEX analyses_run ON analyses(execution_id)",
     ),
+    (
+        "CREATE TABLE doc_publications (report_key TEXT PRIMARY KEY, "
+        "payload_hash TEXT NOT NULL, operation_key TEXT NOT NULL, "
+        "state TEXT NOT NULL CHECK(state IN "
+        "('PREPARED','IN_FLIGHT','CONFIRMED','UNKNOWN','FAILED')), "
+        "outcome TEXT, error_code TEXT)",
+    ),
 )
 
 
@@ -154,6 +161,66 @@ class Store:
             )
         ]
 
+    def prepare_document(
+        self, report_key: str, payload_hash: str, operation_key: str
+    ) -> dict[str, Any]:
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO doc_publications "
+                "(report_key,payload_hash,operation_key,state) "
+                "VALUES (?,?,?,'PREPARED') "
+                "ON CONFLICT(report_key) DO NOTHING",
+                (report_key, payload_hash, operation_key),
+            )
+            row = self.document_publication(report_key)
+            if (
+                row["payload_hash"] != payload_hash
+                or row["operation_key"] != operation_key
+            ):
+                raise ValueError("DOC_WEEK_CONFLICT")
+            return row
+
+    def document_publication(self, report_key: str) -> dict[str, Any]:
+        row = self.connection.execute(
+            "SELECT * FROM doc_publications WHERE report_key=?", (report_key,)
+        ).fetchone()
+        if row is None:
+            raise ValueError("DOC_INTENT_REQUIRED")
+        result = dict(row)
+        result["outcome"] = json.loads(row["outcome"]) if row["outcome"] else None
+        return result
+
+    def claim_document(self, report_key: str, payload_hash: str) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE doc_publications SET state='IN_FLIGHT' "
+                "WHERE report_key=? AND payload_hash=? AND state='PREPARED'",
+                (report_key, payload_hash),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("DOC_ALREADY_DISPATCHED_OR_CHANGED")
+
+    def finish_document(
+        self,
+        report_key: str,
+        outcome: dict[str, Any] | None,
+        error: str | None = None,
+        definitive: bool = False,
+    ) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE doc_publications SET state=?,outcome=?,error_code=? "
+                "WHERE report_key=? AND state='IN_FLIGHT'",
+                (
+                    "CONFIRMED" if outcome else "FAILED" if definitive else "UNKNOWN",
+                    json.dumps(outcome) if outcome else None,
+                    error,
+                    report_key,
+                ),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("DOC_DISPATCH_REQUIRED")
+
     def save_review(self, review: Review) -> None:
         # Phase 2 owns privacy validation and import provenance before this API.
         with self.connection:
@@ -210,6 +277,8 @@ def restore(source: Path, destination: Path) -> None:
             tables.extend(["imports", "run_reviews", "import_decisions"])
         if backup.execute("PRAGMA user_version").fetchone()[0] >= 3:
             tables.extend(["analysis_cache", "analyses", "assignments"])
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 4:
+            tables.append("doc_publications")
         for table in tables:
             backup.execute(f"SELECT * FROM {table} LIMIT 0")
         destination.parent.mkdir(parents=True, exist_ok=True)

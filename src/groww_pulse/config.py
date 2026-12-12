@@ -5,10 +5,44 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class MCPConnection(BaseModel):
+    """Backend connection only; credentials never belong in YAML."""
+
+    model_config = ConfigDict(extra="forbid")
+    endpoint: str
+    transport: Literal["streamable-http"] = "streamable-http"
+    token_env: str = Field(default="MCP_BEARER_TOKEN", pattern=r"^[A-Z][A-Z0-9_]*$")
+    timeout_seconds: int = Field(default=20, ge=1, le=60)
+    run_timeout_seconds: int = Field(default=90, ge=1, le=180)
+    max_request_bytes: int = Field(default=16384, ge=1024, le=65536)
+    max_response_bytes: int = Field(default=262144, ge=1024, le=1048576)
+    max_http_requests: int = Field(default=24, ge=8, le=64)
+    max_tools: int = Field(default=32, ge=5, le=100)
+    max_list_pages: int = Field(default=4, ge=1, le=10)
+
+    @field_validator("endpoint")
+    @classmethod
+    def valid_endpoint(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or parsed.path != "/mcp"
+            or parsed.port not in {None, 443}
+        ):
+            raise ValueError("MCP requires a credential-free HTTPS /mcp endpoint")
+        return value
 
 
 class Settings(BaseModel):
@@ -33,6 +67,7 @@ class Settings(BaseModel):
     provider: str = "openai"
     model: str | None = None
     mcp_connections: dict[str, str] = Field(default_factory=dict)
+    workspace_mcp: MCPConnection | None = None
     delivery_mode: Literal["preview", "automatic"] = "preview"
     max_tokens: int = Field(default=100000, gt=0)
     max_calls: int = Field(default=100, gt=0)
