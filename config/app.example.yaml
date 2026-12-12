@@ -1,0 +1,50 @@
+# Copy to config/app.local.yaml for private local configuration.
+product: Groww
+timezone: Asia/Kolkata
+# week_start: 2026-11-23  # completed Monday; omitted = last completed week
+historical_weeks: 12
+source_scope: [google_play, app_store]
+input_paths: [../data/normalized/2026-11-29_172943/combined.jsonl]
+snapshot_id: 2026-11-29_172943
+database: ../data/state/pulse.sqlite3
+output_dir: ../data/archive/runs
+pulse_dir: ../data/pulse
+reference_key: ../data/private/review-ref.key
+provider: groq
+model: openai/gpt-oss-120b
+mcp_connections: {}
+delivery_mode: preview
+max_tokens: 300000
+max_calls: 100
+max_seconds: 1200
+concurrency: 1
+# Optional canonical-to-export mapping file. Omit for canonical snapshot fields.
+# source_mapping: sourceMappings.example.yaml
+max_input_bytes: 104857600
+max_record_bytes: 65536
+max_records: 100000
+# Phase 3: set the reporting Monday explicitly to analyze the saved Nov 29 snapshot.
+analysis_dir: ../data/archive/analyzed
+discovery_sample_size: 20
+evidence_candidates_per_group: 2
+batch_size: 16
+batch_input_tokens: 12000
+response_tokens: 4000
+expected_output_tokens_per_review: 250
+reasoning_effort: low
+request_timeout: 60
+max_retries: 2
+request_interval_seconds: 40
+# Verify current provider prices before setting a spend cap; null = cost unknown.
+# Groq model catalog checked December 12, 2026; recheck when changing model/provider.
+input_usd_per_million: 0.33
+output_usd_per_million: 0.71
+max_cost_usd: 2.0
+
+# Phase 5 read-only evidence-agent limits
+agent_max_steps: 8
+agent_max_tool_calls: 12
+agent_max_records: 60
+agent_max_response_bytes: 16000
+agent_max_context_bytes: 64000
+agent_max_repairs: 1

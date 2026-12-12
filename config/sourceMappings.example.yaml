@@ -1,0 +1,15 @@
+# Canonical field -> column/key in your CSV, JSONL or JSON-array export.
+# Unmapped fields are discarded before persistence. Edit for your export schema.
+store: store
+app_id: app_id
+storefront: storefront
+date: date
+rating: rating
+title: title
+text: text
+app_version: app_version
+review_ref: review_ref
+redacted: redacted
+# For original exports without review_ref, use these source columns.
+source_id: reviewId
+author: userName
