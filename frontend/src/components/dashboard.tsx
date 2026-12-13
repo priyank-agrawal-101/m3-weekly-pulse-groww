@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { signOut } from "next-auth/react";
 import type {
   Analytics,
   DashboardData,
@@ -237,7 +238,13 @@ function ComparisonNote({ analytics }: { analytics: Analytics }) {
   );
 }
 
-export default function Dashboard({ data }: { data: DashboardData }) {
+export default function Dashboard({
+  data,
+  apiConnected = false,
+}: {
+  data: DashboardData;
+  apiConnected?: boolean;
+}) {
   const [page, setPage] = useState<Page>("Overview");
   const [weekId, setWeekId] = useState(data.latest_week);
   const [evidenceSentiment, setEvidenceSentiment] = useState<Sentiment | "all">(
@@ -508,6 +515,14 @@ export default function Dashboard({ data }: { data: DashboardData }) {
             Groww <span className="slash">/</span> Review intelligence
           </span>
           <Badge>Weekly insights</Badge>
+          {apiConnected && (
+            <button
+              className="text-button"
+              onClick={() => signOut({ callbackUrl: "/" })}
+            >
+              Sign out
+            </button>
+          )}
           <span className="avatar" aria-label="Project owner">
             P
           </span>
@@ -1353,7 +1368,9 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                   <div>
                     <dt>Application API</dt>
                     <dd>
-                      <span>Not connected</span>
+                      <span>
+                        {apiConnected ? "Connected" : "Not connected"}
+                      </span>
                     </dd>
                   </div>
                   <div>
@@ -1494,8 +1511,10 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                         This workspace reads saved reports and recorded
                         checkpoints. It does not run analysis, publish, resume
                         jobs or send email. Recipient entries are retained in
-                        memory until reload. Live API/jobs, identity and
-                        production hosting are not connected.
+                        memory until reload.{" "}
+                        {apiConnected
+                          ? "The report API is connected. Job execution and delivery writes are not enabled."
+                          : "Live API/jobs, identity and production hosting are not connected."}
                       </dd>
                     </div>
                     <div>

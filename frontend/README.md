@@ -33,9 +33,34 @@ Browser checks use installed Google Chrome, a fresh production server and the
 generated local snapshot. They cover desktop/mobile journeys and automated Axe
 accessibility checks. See [verification report](../phase-reports/frontend-local-report.md).
 
-This is an owner-only **local preview**. The start/dev commands bind to loopback.
-There is no authenticated application API, durable job endpoint or external-write
-route. Doc links refer to recorded body-verified weekly checkpoints; connector
-liveness and recipient access are not verified here. Do not expose real snapshots
-through an unprotected deployment. F02/F04/F06–F08 still require backend identity,
-durable jobs, reviewed delivery and Vercel/Railway integration/verification.
+The local start/dev commands bind to loopback. The Python read-only API and
+Google owner sign-in are implemented; actual Google credentials and hosted
+services still need setup. Durable jobs and delivery writes are not implemented
+by the read API. See [deployment plan](../docs/deployment-plan.md).
+
+## API and owner-login mode
+
+Copy `.env.example` to ignored `.env.local` and configure server-only
+`M3_API_URL`, `M3_API_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`NEXTAUTH_SECRET`, `NEXTAUTH_URL` and `M3_OWNER_EMAILS`. Use the exact approved
+Google email allowlist. Google login requests OpenID/email/profile only and
+requires verified matching owner email. The server rechecks the allowlist for
+existing sessions; the API credential never enters browser props. A sign-out
+control appears in API-connected mode.
+
+Remote mode and Vercel-hosted mode require owner login before loading report
+content. Missing authentication configuration shows the sign-in setup state.
+An API failure never falls back to the local snapshot. Without a remote URL,
+local loopback snapshot mode remains available. For a deliberate local API test,
+set `M3_API_ALLOW_LOCAL=true`; never enable it in Vercel secrets.
+
+```sh
+npm run test:unit
+npm run test:api-integration
+```
+
+The integration test starts real local Next/Python processes using synthetic
+signed owner sessions and the saved read model. It does not call Google or
+establish actual OAuth acceptance. Configure a separate Google OAuth web client
+and callback at `/api/auth/callback/google`; use the exact `NEXTAUTH_URL` origin.
+Do not reuse the Workspace MCP OAuth authorization as frontend identity.

@@ -9,10 +9,13 @@
     "check:types": "tsc --noEmit",
     "test:e2e": "playwright test",
     "data:refresh": "../.venv/bin/python ../scripts/export_frontend.py",
-    "check:format": "prettier --check src tests *.ts *.json *.mjs README.md"
+    "check:format": "prettier --check src tests *.ts *.json *.mjs README.md",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:api-integration": "node --experimental-strip-types --test tests/api.integration.mjs"
   },
   "dependencies": {
     "next": "16.4.0",
+    "next-auth": "4.24.15",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "0.0.1"

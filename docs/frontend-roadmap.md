@@ -2,11 +2,17 @@
 
 December 13, 2026 · User-required **project essentials**, separate from Product Phase 2. F01 now has a [product design and local data contract](product-design.md), supplied `DESIGN.md`, and a responsive clickable [Next.js implementation](../frontend/README.md). F03 is implemented locally against sanitized real W48/W49 snapshots; production API integration remains pending. **Next: F02 authenticated API/durable jobs and F04 persistent settings/reviewed operations.** A deployed M3 API and Vercel site do not yet exist.
 
+The deployment foundation now has a locally verified read-only Python API and
+implemented Google owner-login/server-side API integration. Live Google OAuth,
+Railway/Vercel services and durable write jobs remain separate dependencies.
+Follow [deployment-plan.md](deployment-plan.md) in D01–D06 order; current evidence
+is in the [deployment foundation report](../phase-reports/deployment-step1-report.md).
+
 ## Proposed stack and hosting
 
 | Component | Proposed choice | Responsibility |
 | --- | --- | --- |
-| Frontend | Next.js, TypeScript, Tailwind CSS | Responsive dashboard, reports/evidence, settings and reviewed workflow controls. Confirm versions at implementation. |
+| Frontend | Next.js 16.4, React 19.3, TypeScript and CSS tokens | Responsive dashboard, reports/evidence, settings and reviewed workflow controls. |
 | Frontend hosting | Vercel | Preview deployments, then production frontend. This is the user's proposed destination, not an existing deployment. |
 | Application API/jobs | Separate Python service on Railway | Reuse M3 services for data access, durable jobs, validation and reviewed operations. |
 | Persistent state | Separate Railway volume-backed SQLite initially | Preserve current checkpoints under one application replica; evaluate migration only if shared-write/replica needs justify it. |
@@ -18,8 +24,8 @@ Vercel serves the frontend and short server-side proxy requests. Long analysis j
 
 | ID | Task | Completion evidence |
 | --- | --- | --- |
-| **F01 — Next** | Design the MVP screens, navigation and API contract | `product-design.md`, desktop/mobile wireframes or prototype, component/state specification and typed payload examples. |
-| F02 | Implement Python API and durable jobs | Bounded authenticated report/analytics/evidence/status endpoints; durable operation requests; recovery/access checks. Reuse current services/week guards. |
+| F01 — Locally demonstrated | Design the screens, navigation and API contract | `product-design.md`, desktop/mobile prototype, component/state specification and typed payloads. |
+| F02 — Partial | Implement Python API and durable jobs | Read endpoints locally verified; durable operation requests and hosted recovery/access checks remain. Reuse current services/week guards. |
 | F03 | Build the responsive frontend | Overview, weekly pulse, trends/sentiment, Product/Growth evidence and run history; sanitized fixtures first, then the real API. |
 | F04 | Add settings and reviewed delivery controls | Validated 1–5 recipient entry; exact report/target/recipient review; truthful Doc/draft/send outcomes. No automatic allowlist/gate changes. |
 | F05 | Validate essential user journeys | Responsive/keyboard/accessibility checks, UI/API tests and real report/evidence/recipient walkthroughs. |

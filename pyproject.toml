@@ -12,10 +12,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+api = ["starlette==1.10.0", "uvicorn==0.56.0"]
 dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1", "types-PyYAML==6.0.12.20261122", "types-jsonschema==4.26.0.20261006", "build==1.6.1", "pip-audit==2.10.1"]
 
 [project.scripts]
 groww-pulse = "groww_pulse.cli:main"
+groww-pulse-api = "groww_pulse.api.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -16,6 +16,8 @@ Workspace server v0.3.0 exposes ten tools. The approved two-line body-read fix i
 
 The essential frontend now has a [product design and data contract](docs/product-design.md) and a working [local Next.js interface](frontend/README.md), using the supplied `DESIGN.md` and real W48/W49 evidence. Six views cover the pulse, trends, Product/Growth insights, recorded run outcomes and a local recipient review preview. Start with `cd frontend`, `npm ci`, `npm run data:refresh`, then `npm run dev`; open `http://127.0.0.1:3003`. Authenticated API/jobs, live frontend delivery and Vercel/Railway deployment remain unfinished. Frontend delivery is required for project completion; optional Product Phase 2 priorities/action tracking remain separate. See [frontend roadmap](docs/frontend-roadmap.md).
 
+The deployment foundation now includes a locally verified authenticated read-only Python API and Google owner-login/server-side API integration. All 269 Python tests, five frontend policy tests, one synthetic-session API integration test and ten browser journeys pass. Actual Google OAuth, Railway/Vercel hosting and durable write jobs remain pending. See the [deployment plan](docs/deployment-plan.md) and [foundation report](phase-reports/deployment-step1-report.md).
+
 ## Project layout
 
 ```text
