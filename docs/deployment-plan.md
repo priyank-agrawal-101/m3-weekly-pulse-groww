@@ -193,3 +193,12 @@ is configured in Railway Production, with visitor email explicitly disabled.
 These variable updates skipped deployment; the existing snapshot was preserved.
 Vercel CLI authentication is required before matching Production configuration
 and deployment. No new public deployment or live email is claimed at this point.
+
+Vercel CLI device sign-in completed with the user's authorization. The verified
+account can access the existing priyank18/m3-weekly-pulse-groww project, whose
+Production branch is main and root directory is frontend. Its Production
+public-read secret now matches Railway, and M3_PUBLIC_ORIGIN is the primary
+HTTPS app origin. Existing Google owner authentication settings were retained.
+The implementation commit is 9ba1bce; main-branch release and hosted verification
+are the next checks. Local Vercel linkage and generated private credentials are
+ignored by Git. Email delivery remains disabled.

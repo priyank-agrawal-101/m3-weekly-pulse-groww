@@ -27,3 +27,6 @@ frontend/.data/
 frontend/test-results/
 frontend/playwright-report/
 frontend/*.tsbuildinfo
+
+# Private local Vercel project linkage and pulled hosting configuration.
+.vercel/
