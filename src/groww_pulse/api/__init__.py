@@ -1,1 +1,1 @@
-"""Authenticated read-only application API; external writes stay in workflows."""
+"""Scoped public report access, owner administration and durable visitor email."""

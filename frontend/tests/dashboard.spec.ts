@@ -132,43 +132,65 @@ test("exact searchable evidence, keyboard dismissal and canonical download", asy
   );
 });
 
-test("recipient boundaries and honest local preview", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+test("public reports expose sharing without administration", async ({
+  page,
+}) => {
+  await page.goto(`/reports/${latest.week}`);
   await expect(
-    page.getByRole("button", { name: "Review delivery preview" }),
+    page.getByRole("heading", { name: "Weekly pulse", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Settings", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Run history", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Owner sign-in" }),
+  ).toHaveAttribute("href", "/admin");
+  await expect(
+    page.getByRole("button", { name: "Email this report", exact: true }),
   ).toBeDisabled();
-  await page.getByLabel("Recipient email").fill("invalid");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator("#recipient-error")).toHaveText(
-    "Enter a valid email address.",
+  await expect(page.locator(".report-email")).toContainText(
+    "shared by all visitors",
   );
-  for (let i = 1; i <= 5; i++) {
-    await page.getByLabel("Recipient email").fill(`review${i}@example.com`);
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-  }
-  await page.getByLabel("Recipient email").fill("REVIEW1@example.com");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator("#recipient-error")).toHaveText(
-    "This recipient is already on the list.",
+});
+
+test("visitor email request sends only the displayed version and shows confirmed status", async ({
+  page,
+}) => {
+  let submitted: Record<string, string> | undefined;
+  const receipt = "a".repeat(43);
+  await page.route("**/api/report-email", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: { enabled: true, remaining: submitted ? 2 : 3 },
+      });
+    submitted = route.request().postDataJSON();
+    return route.fulfill({ status: 202, json: { receipt, state: "QUEUED" } });
+  });
+  await page.route(`**/api/report-email/${receipt}`, (route) =>
+    route.fulfill({ json: { receipt, state: "SENT" } }),
   );
-  await page.getByLabel("Recipient email").fill("sixth@example.com");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator("#recipient-error")).toHaveText(
-    "You can add at most five recipients.",
+  await page.goto(`/reports/${latest.week}`);
+  await page.getByLabel("Your email address").fill("visitor@example.com");
+  await page
+    .getByRole("button", { name: "Email this report", exact: true })
+    .click();
+  await expect(page.locator(".report-email [role=status]")).toContainText(
+    "has been sent",
   );
-  await page.getByRole("button", { name: "Review delivery preview" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(latest.markdown);
-  await expect(dialog).toContainText(
-    "Sending is not available from this workspace.",
+  await expect(page.locator(".report-email")).toContainText(
+    "2 slots available today.",
   );
-  await expect(dialog).toContainText("review5@example.com");
-  await expect(dialog).not.toContainText("sixth@example.com");
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.locator(".recipient-chips>span")).toHaveCount(0);
+  expect(submitted?.week).toBe(latest.week);
+  expect(submitted?.report_version).toMatch(/^[a-f0-9]{64}$/);
+  expect(Object.keys(submitted!)).toEqual([
+    "recipient",
+    "week",
+    "report_version",
+    "request_id",
+  ]);
 });
 
 test("all views fit viewport and expose actual checkpoint state", async ({
@@ -180,8 +202,6 @@ test("all views fit viewport and expose actual checkpoint state", async ({
     "Weekly pulse",
     "Trends",
     "Product insights",
-    "Run history",
-    "Settings",
     "Methodology",
   ]) {
     await page
@@ -211,10 +231,6 @@ test("all views fit viewport and expose actual checkpoint state", async ({
         })),
       })),
     ).toEqual([]);
-    if (name === "Run history")
-      await expect(page.locator(".effect-grid")).toContainText(
-        "No checkpoint recorded",
-      );
   }
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await page.evaluate(async () => {

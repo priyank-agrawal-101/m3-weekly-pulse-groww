@@ -39,11 +39,13 @@ async function stop(child) {
 }
 
 test(
-  "owner session gates real frontend-to-Python reads without exposing service secrets",
+  "public reads and owner administration use separate scopes without exposing secrets",
   { timeout: 30000 },
   async () => {
     const token = randomBytes(32).toString("hex");
     const secret = randomBytes(32).toString("hex");
+    const readToken = randomBytes(32).toString("hex");
+    const emailToken = randomBytes(32).toString("hex");
     const snapshot = path.join(process.cwd(), ".data/dashboard.json");
     const expected = JSON.parse(await readFile(snapshot, "utf8"));
     const api = start(
@@ -51,6 +53,8 @@ test(
       ["-m", "groww_pulse.api.app"],
       {
         M3_API_TOKEN: token,
+        M3_PUBLIC_READ_TOKEN: readToken,
+        M3_PUBLIC_EMAIL_TOKEN: emailToken,
         M3_API_SNAPSHOT: snapshot,
         M3_API_HOST: "127.0.0.1",
         PORT: "8005",
@@ -72,6 +76,8 @@ test(
         {
           M3_API_URL: "http://127.0.0.1:8005",
           M3_API_TOKEN: token,
+          M3_PUBLIC_READ_TOKEN: readToken,
+          M3_PUBLIC_EMAIL_TOKEN: emailToken,
           M3_API_ALLOW_LOCAL: "true",
           NEXTAUTH_SECRET: secret,
           NEXTAUTH_URL: "http://127.0.0.1:3005",
@@ -83,14 +89,58 @@ test(
       );
       await waitFor("http://127.0.0.1:3005", frontend);
       const anonymous = await (await fetch("http://127.0.0.1:3005")).text();
-      assert.match(anonymous, /Continue with Google/);
-      assert.doesNotMatch(anonymous, /Feedback with a/);
+      assert.match(anonymous, /Feedback with a/);
+      assert.match(anonymous, /Owner sign-in/);
+      assert.ok(
+        !anonymous.includes(token) &&
+          !anonymous.includes(readToken) &&
+          !anonymous.includes(secret),
+      );
+      assert.doesNotMatch(anonymous, /document_url|execution_id|analysis_id/);
+      const anonymousAdmin = await (
+        await fetch("http://127.0.0.1:3005/admin")
+      ).text();
+      assert.match(anonymousAdmin, /Continue with Google/);
+      const badOrigin = await fetch("http://127.0.0.1:3005/api/report-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://attacker.example",
+        },
+        body: "{}",
+      });
+      assert.equal(badOrigin.status, 403);
+      const validOrigin = await fetch(
+        "http://127.0.0.1:3005/api/report-email",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://127.0.0.1:3005",
+          },
+          body: "{}",
+        },
+      );
+      assert.equal(validOrigin.status, 503);
+      assert.deepEqual(await validOrigin.json(), {
+        error: "EMAIL_UNAVAILABLE",
+        enabled: false,
+      });
+      const oversized = await fetch("http://127.0.0.1:3005/api/report-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://127.0.0.1:3005",
+        },
+        body: "a".repeat(2049),
+      });
+      assert.equal(oversized.status, 413);
       const denied = await encode({
         secret,
         token: { email: "other@example.com", name: "Other" },
       });
       const deniedHtml = await (
-        await fetch("http://127.0.0.1:3005", {
+        await fetch("http://127.0.0.1:3005/admin", {
           headers: { Cookie: "next-auth.session-token=" + denied },
         })
       ).text();
@@ -100,7 +150,7 @@ test(
         secret,
         token: { email: "owner@example.com", name: "Fixture owner" },
       });
-      const response = await fetch("http://127.0.0.1:3005", {
+      const response = await fetch("http://127.0.0.1:3005/admin", {
         headers: { Cookie: "next-auth.session-token=" + approved },
       });
       const html = await response.text();

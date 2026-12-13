@@ -12,8 +12,8 @@ export default function OwnerSignIn({
       <span className="eyebrow">M3 / REVIEW INTELLIGENCE</span>
       <h1>Your reviews, in focus.</h1>
       <p>
-        Sign in with your approved Google account to access weekly reports and
-        product insights.
+        Sign in with your approved Google account to manage the workspace.
+        Reports and analytics are open to everyone.
       </p>
       {failed && (
         <p role="alert">
@@ -24,15 +24,19 @@ export default function OwnerSignIn({
       <button
         className="primary"
         disabled={!configured}
-        onClick={() => signIn("google", { callbackUrl: "/" })}
+        onClick={() => signIn("google", { callbackUrl: "/admin" })}
       >
         Continue with Google
       </button>
       {!configured && (
         <p>
-          Owner sign-in setup is required before this workspace can be opened.
+          Owner sign-in is currently unavailable. Public reports remain
+          accessible.
         </p>
       )}
+      <a href="/" className="text-button">
+        Browse public reports →
+      </a>
       <p className="footnote">A learning project by Priyank Agrawal.</p>
     </main>
   );

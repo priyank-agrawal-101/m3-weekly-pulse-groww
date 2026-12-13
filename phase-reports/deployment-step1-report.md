@@ -67,3 +67,22 @@ account inspection. Railway is signed in but shows a past-due subscription notic
 Vercel is signed out. Automatic approval review rejected the Vercel Google sign-in
 action because approval for app-owner Google login did not authorize the separate
 Vercel account connection. No payment, service configuration or deployment occurred.
+
+Vercel follow-up: after explicit authorization to sign in, native Chrome showed an existing authenticated Vercel session and the Priyank Hobby project dashboard. Account access is verified; no deployment or OAuth-client setup was performed during this check.
+
+OAuth preparation follow-up: the correct Google owner account and existing
+Desktop Client NL Project were observed. The new Web application client draft
+M3 Review Pulse Web has a localhost callback and is not submitted. The Vercel
+frontend-only import is prepared, not deployed. Railway's past-due notice remains
+visible. Automatic approval review rejected opening Vercel build settings because
+it could not verify the UI control; no workaround was used.
+
+Hosted API follow-up: direct HTTP verification of the user-supplied Railway URL
+confirmed health 200, readiness 503 and unauthenticated report access 401.
+Report data seeding/read permissions and hosted authenticated reads remain to be
+verified; no credential or private snapshot was transmitted in these checks.
+
+Hosted read-model follow-up: after the user’s SSH upload and Vercel environment
+update/redeployment, direct checks confirm readiness 200, denied unauthenticated
+report access 401, and a responding protected frontend sign-in screen. Hosted
+owner-session report loading has not yet been independently observed.

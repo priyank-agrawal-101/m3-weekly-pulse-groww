@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ReportEmail from "./report-email";
 import { signOut } from "next-auth/react";
 import type {
   Analytics,
   DashboardData,
+  DeliveryHistory,
   Distribution,
   Evidence,
   Group,
@@ -241,12 +243,20 @@ function ComparisonNote({ analytics }: { analytics: Analytics }) {
 export default function Dashboard({
   data,
   apiConnected = false,
+  ownerMode = false,
+  deliveries = null,
+  initialWeek,
+  initialPage = "Overview",
 }: {
   data: DashboardData;
   apiConnected?: boolean;
+  ownerMode?: boolean;
+  deliveries?: DeliveryHistory | null;
+  initialWeek?: string;
+  initialPage?: Page;
 }) {
-  const [page, setPage] = useState<Page>("Overview");
-  const [weekId, setWeekId] = useState(data.latest_week);
+  const [page, setPage] = useState<Page>(initialPage);
+  const [weekId, setWeekId] = useState(initialWeek ?? data.latest_week);
   const [evidenceSentiment, setEvidenceSentiment] = useState<Sentiment | "all">(
     "all",
   );
@@ -270,7 +280,7 @@ export default function Dashboard({
   const scopedEvidence = week.evidence.filter((e) => e.store === "google_play");
   const available = total > 0;
   const effect = (name: string) =>
-    week.run.effects.filter((e) => e.name === name);
+    (week.run?.effects ?? []).filter((e) => e.name === name);
   const sent = effect("Gmail send").some((e) => e.state === "CONFIRMED");
 
   useEffect(() => {
@@ -283,6 +293,7 @@ export default function Dashboard({
     else if (!review) reviewDialog.current?.close();
   }, [review]);
   const navigate = (next: Page) => {
+    if (!ownerMode && ["Run history", "Settings"].includes(next)) return;
     setPage(next);
     requestAnimationFrame(() => heading.current?.focus());
   };
@@ -485,20 +496,22 @@ export default function Dashboard({
         </div>
         <div className="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
-          {pages.map((item, i) => (
-            <button
-              key={item}
-              className={page === item ? "active" : ""}
-              aria-current={page === item ? "page" : undefined}
-              onClick={() => navigate(item)}
-            >
-              <Icon index={i} />
-              <span>{item}</span>
-              {item === "Weekly pulse" && (
-                <span className="nav-count">{data.weeks.length}</span>
-              )}
-            </button>
-          ))}
+          {pages.map((item, i) =>
+            !ownerMode && ["Run history", "Settings"].includes(item) ? null : (
+              <button
+                key={item}
+                className={page === item ? "active" : ""}
+                aria-current={page === item ? "page" : undefined}
+                onClick={() => navigate(item)}
+              >
+                <Icon index={i} />
+                <span>{item}</span>
+                {item === "Weekly pulse" && (
+                  <span className="nav-count">{data.weeks.length}</span>
+                )}
+              </button>
+            ),
+          )}
         </nav>
         <div className="sidebar-bottom">
           <div>
@@ -515,13 +528,23 @@ export default function Dashboard({
             Groww <span className="slash">/</span> Review intelligence
           </span>
           <Badge>Weekly insights</Badge>
-          {apiConnected && (
+          {ownerMode && (
             <button
               className="text-button"
               onClick={() => signOut({ callbackUrl: "/" })}
             >
               Sign out
             </button>
+          )}
+          {!ownerMode && (
+            <a className="text-button" href="/admin">
+              Owner sign-in
+            </a>
+          )}
+          {ownerMode && (
+            <a className="text-button" href="/">
+              Public reports
+            </a>
           )}
           <span className="avatar" aria-label="Project owner">
             P
@@ -817,50 +840,64 @@ export default function Dashboard({
                     Inspect report evidence
                   </button>
                 </Panel>
-                <Panel title="Publication & delivery">
-                  <dl className="status-list">
-                    <div>
-                      <dt>Report validation</dt>
-                      <dd>
-                        <Badge tone="success">Saved validated report</Badge>
-                      </dd>
-                    </div>
-
-                    <div>
-                      <dt>Google Doc</dt>
-                      <dd>
-                        {week.run.document_url ? (
-                          <a
-                            href={week.run.document_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-button"
-                          >
-                            Open verified Doc ↗
-                          </a>
-                        ) : (
-                          "No body-verified weekly checkpoint"
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Email</dt>
-                      <dd>
-                        <Badge tone={sent ? "success" : "soft"}>
-                          {sent
-                            ? "Saved-draft send confirmed"
-                            : "No send recorded"}
-                        </Badge>
-                      </dd>
-                    </div>
-                  </dl>
+                <Panel title="Share this report">
+                  <a className="text-button" href={`/reports/${week.week}`}>
+                    Open report permalink ↗
+                  </a>
+                  <ReportEmail
+                    key={week.week + week.report_version}
+                    week={week.week}
+                    version={week.report_version ?? ""}
+                  />
                 </Panel>
-                <button
-                  className="secondary full"
-                  onClick={() => navigate("Settings")}
-                >
-                  Review delivery settings →
-                </button>
+                {ownerMode && (
+                  <>
+                    <Panel title="Publication & delivery">
+                      <dl className="status-list">
+                        <div>
+                          <dt>Report validation</dt>
+                          <dd>
+                            <Badge tone="success">Saved validated report</Badge>
+                          </dd>
+                        </div>
+
+                        <div>
+                          <dt>Google Doc</dt>
+                          <dd>
+                            {week.run!.document_url ? (
+                              <a
+                                href={week.run!.document_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-button"
+                              >
+                                Open verified Doc ↗
+                              </a>
+                            ) : (
+                              "No body-verified weekly checkpoint"
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Email</dt>
+                          <dd>
+                            <Badge tone={sent ? "success" : "soft"}>
+                              {sent
+                                ? "Saved-draft send confirmed"
+                                : "No send recorded"}
+                            </Badge>
+                          </dd>
+                        </div>
+                      </dl>
+                    </Panel>
+                    <button
+                      className="secondary full"
+                      onClick={() => navigate("Settings")}
+                    >
+                      Review delivery settings →
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -1173,7 +1210,7 @@ export default function Dashboard({
             </>
           )}
 
-          {page === "Run history" && (
+          {ownerMode && page === "Run history" && (
             <>
               <Panel
                 title="Saved weekly report history"
@@ -1207,9 +1244,9 @@ export default function Dashboard({
                               {w.week === weekId ? " · selected" : ""}
                             </button>
                           </th>
-                          <td>{w.run.id.slice(0, 12)}…</td>
-                          <td>{date(w.run.created_at)}</td>
-                          <td>{human(w.run.status)}</td>
+                          <td>{w.run!.id.slice(0, 12)}…</td>
+                          <td>{date(w.run!.created_at)}</td>
+                          <td>{human(w.run!.status)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1218,12 +1255,12 @@ export default function Dashboard({
               </Panel>
               <Panel
                 title="Selected report source run"
-                subtitle={`Created ${date(week.run.created_at)} · execution ${week.run.id}`}
-                action={<Badge>{human(week.run.status)}</Badge>}
+                subtitle={`Created ${date(week.run!.created_at)} · execution ${week.run!.id}`}
+                action={<Badge>{human(week.run!.status)}</Badge>}
               >
                 <div className="stage-list">
-                  {week.run.stages.length ? (
-                    week.run.stages.map((s) => (
+                  {week.run!.stages.length ? (
+                    week.run!.stages.map((s) => (
                       <div key={s.name}>
                         <span className="stage-dot" />
                         <div>
@@ -1279,8 +1316,45 @@ export default function Dashboard({
             </>
           )}
 
-          {page === "Settings" && (
+          {ownerMode && page === "Settings" && (
             <div className="equal-grid">
+              <Panel
+                title="Visitor email delivery"
+                subtitle="Shared allowance: three emails per India-calendar day"
+              >
+                {!deliveries ? (
+                  <p>Delivery records are temporarily unavailable.</p>
+                ) : !deliveries.enabled ? (
+                  <p>Visitor email delivery is disabled.</p>
+                ) : deliveries.items.length === 0 ? (
+                  <p>No visitor requests recorded.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>India day</th>
+                          <th>Report</th>
+                          <th>State</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {deliveries.items.map((item) => (
+                          <tr key={item.id}>
+                            <td>{item.day}</td>
+                            <td>{item.week}</td>
+                            <td>{human(item.state)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <p className="footnote">
+                  Unknown outcomes remain reserved until reconciled. This view
+                  does not resend email.
+                </p>
+              </Panel>
               <Panel
                 title="Recipients"
                 subtitle="One to five distinct email addresses"
@@ -1508,13 +1582,13 @@ export default function Dashboard({
                     <div>
                       <dt>Publication and delivery</dt>
                       <dd>
-                        This workspace reads saved reports and recorded
-                        checkpoints. It does not run analysis, publish, resume
-                        jobs or send email. Recipient entries are retained in
-                        memory until reload.{" "}
-                        {apiConnected
-                          ? "The report API is connected. Job execution and delivery writes are not enabled."
-                          : "Live API/jobs, identity and production hosting are not connected."}
+                        Reports and analytics are publicly accessible. Visitors
+                        can request an email of the displayed report when
+                        delivery is available. The shared allowance is three
+                        emails per India-calendar day; duplicate requests reuse
+                        the same delivery record. Owner administration requires
+                        Google sign-in. Scheduled analysis and owner
+                        bulk-delivery controls remain separate workflows.
                       </dd>
                     </div>
                     <div>
@@ -1659,60 +1733,63 @@ export default function Dashboard({
           )}
         </div>
       </dialog>
-      <dialog
-        ref={reviewDialog}
-        className="review-dialog"
-        aria-labelledby="review-heading"
-        onClose={() => setReview(false)}
-        onCancel={() => setReview(false)}
-      >
-        <div className="dialog-heading">
-          <div>
-            <span className="eyebrow">REVIEW REPORT & RECIPIENTS</span>
-            <h2 id="review-heading">Delivery preview</h2>
+      {ownerMode && (
+        <dialog
+          ref={reviewDialog}
+          className="review-dialog"
+          aria-labelledby="review-heading"
+          onClose={() => setReview(false)}
+          onCancel={() => setReview(false)}
+        >
+          <div className="dialog-heading">
+            <div>
+              <span className="eyebrow">REVIEW REPORT & RECIPIENTS</span>
+              <h2 id="review-heading">Delivery preview</h2>
+            </div>
+            <button
+              className="close-button"
+              aria-label="Close delivery preview"
+              onClick={() => setReview(false)}
+            >
+              ×
+            </button>
           </div>
-          <button
-            className="close-button"
-            aria-label="Close delivery preview"
-            onClick={() => setReview(false)}
-          >
-            ×
+          <dl className="status-list">
+            <div>
+              <dt>Reporting week</dt>
+              <dd>
+                {week.week} · {period(week)}
+              </dd>
+            </div>
+            <div>
+              <dt>Subject</dt>
+              <dd>Groww Weekly Review Pulse | {week.week}</dd>
+            </div>
+            <div>
+              <dt>Recipients ({recipients.length})</dt>
+              <dd>{recipients.join(", ")}</dd>
+            </div>
+            <div>
+              <dt>Document target</dt>
+              <dd>
+                {week.run!.document_url ??
+                  "No body-verified weekly Doc available"}
+              </dd>
+            </div>
+          </dl>
+          <pre className="report-preview">{week.markdown}</pre>
+          <div className="notice">
+            <strong>Sending is not available from this workspace.</strong>
+            <p>
+              This preview lets you check the report and recipients. It does not
+              create a draft or send email.
+            </p>
+          </div>
+          <button className="secondary" onClick={() => setReview(false)}>
+            Back to settings
           </button>
-        </div>
-        <dl className="status-list">
-          <div>
-            <dt>Reporting week</dt>
-            <dd>
-              {week.week} · {period(week)}
-            </dd>
-          </div>
-          <div>
-            <dt>Subject</dt>
-            <dd>Groww Weekly Review Pulse | {week.week}</dd>
-          </div>
-          <div>
-            <dt>Recipients ({recipients.length})</dt>
-            <dd>{recipients.join(", ")}</dd>
-          </div>
-          <div>
-            <dt>Document target</dt>
-            <dd>
-              {week.run.document_url ?? "No body-verified weekly Doc available"}
-            </dd>
-          </div>
-        </dl>
-        <pre className="report-preview">{week.markdown}</pre>
-        <div className="notice">
-          <strong>Sending is not available from this workspace.</strong>
-          <p>
-            This preview lets you check the report and recipients. It does not
-            create a draft or send email.
-          </p>
-        </div>
-        <button className="secondary" onClick={() => setReview(false)}>
-          Back to settings
-        </button>
-      </dialog>
+        </dialog>
+      )}
     </div>
   );
 }

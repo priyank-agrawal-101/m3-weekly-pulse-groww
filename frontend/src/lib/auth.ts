@@ -12,9 +12,6 @@ export function authConfigured(): boolean {
     ownerEmails(process.env.M3_OWNER_EMAILS).length,
   );
 }
-export function ownerAuthenticationRequired(): boolean {
-  return Boolean(process.env.M3_API_URL || process.env.VERCEL);
-}
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   providers: [
@@ -25,7 +22,7 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
-  pages: { signIn: "/", error: "/" },
+  pages: { signIn: "/admin", error: "/admin" },
   callbacks: {
     async signIn({ user, account, profile }) {
       return allowedGoogleOwner(

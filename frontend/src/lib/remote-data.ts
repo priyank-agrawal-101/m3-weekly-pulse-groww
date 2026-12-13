@@ -14,8 +14,9 @@ export function validateDashboard(data: DashboardData): DashboardData {
 export async function remoteDashboard(
   config: { url: string; token: string },
   request: typeof fetch = fetch,
+  endpoint = "/v1/dashboard",
 ): Promise<DashboardData> {
-  const result = await request(config.url + "/v1/dashboard", {
+  const result = await request(config.url + endpoint, {
     headers: { Authorization: "Bearer " + config.token },
     cache: "no-store",
     redirect: "error",

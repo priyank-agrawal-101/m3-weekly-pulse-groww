@@ -40,6 +40,7 @@ def test_all_data_endpoints_require_server_auth(api, headers):
     client, _, _ = api
     for path in [
         "/v1/dashboard",
+        "/v1/email-deliveries",
         "/v1/weeks",
         "/v1/reports/2026-W48",
         "/v1/analytics/2026-W48",
@@ -181,3 +182,156 @@ def test_oversized_snapshot_is_not_read(tmp_path):
     with TestClient(create_app(APISettings(path, TOKEN))) as client:
         assert client.get("/readyz").status_code == 503
         assert client.get("/v1/dashboard", headers=HEADERS).status_code == 503
+
+
+def test_public_projection_requires_only_read_scope_and_excludes_admin(api):
+    client, path, payload = api
+    read_token = "read-only-test-credential-with-32-characters"
+    with TestClient(
+        create_app(APISettings(path, TOKEN, public_read_token=read_token))
+    ) as public:
+        headers = {"Authorization": "Bearer " + read_token}
+        result = public.get("/v1/public/dashboard", headers=headers)
+        assert result.status_code == 200
+        week = result.json()["weeks"][0]
+        assert "run" not in week
+        assert "execution_id" not in week["pulse"]
+        assert "analysis_id" not in week["pulse"]
+        assert week["markdown"] == payload["weeks"][0]["markdown"]
+        assert len(week["report_version"]) == 64
+        assert public.get("/v1/dashboard", headers=headers).status_code == 401
+        assert public.get("/v1/email-deliveries", headers=headers).status_code == 401
+        assert public.get("/v1/runs/2026-W48", headers=headers).status_code == 401
+        assert (
+            public.post("/v1/public/email", headers=headers, json={}).status_code == 401
+        )
+        assert public.get("/v1/public/dashboard").status_code == 401
+
+
+def test_disabled_email_is_explicit_and_separate_from_owner_credentials(api):
+    client, path, payload = api
+    email_token = "visitor-email-test-credential-with-32-characters"
+    with TestClient(
+        create_app(APISettings(path, TOKEN, public_email_token=email_token))
+    ) as public:
+        headers = {"Authorization": "Bearer " + email_token}
+        result = public.get("/v1/public/email", headers=headers)
+        assert result.status_code == 503
+        assert result.json() == {"error": "EMAIL_UNAVAILABLE", "enabled": False}
+        assert public.get("/v1/dashboard", headers=headers).status_code == 401
+        assert public.get("/v1/public/email", headers=HEADERS).status_code == 401
+
+
+def test_visitor_requests_validate_report_and_deliver_only_server_content(
+    api, tmp_path, monkeypatch
+):
+    from uuid import uuid4
+
+    from groww_pulse.api.delivery import initialize
+    from groww_pulse.api.public import report_version
+    from groww_pulse.api.repository import SnapshotRepository
+
+    sent = []
+
+    class Sender:
+        def __init__(self, endpoint, token):
+            pass
+
+        async def ready(self):
+            pass
+
+        async def send(self, row):
+            sent.append(row)
+            return {
+                "operation_state": "succeeded",
+                "report_version": row["version"],
+                "message_id": "test-confirmation",
+            }
+
+        async def status(self, row):
+            return {"operation_state": "uncertain"}
+
+    monkeypatch.setattr("groww_pulse.api.app.ReportEmailSender", Sender)
+    _, path, payload = api
+    database = tmp_path / "private-delivery.sqlite3"
+    initialize(database)
+    token = "visitor-email-test-credential-with-32-characters"
+    settings = APISettings(
+        path,
+        TOKEN,
+        public_email_token=token,
+        email_enabled=True,
+        delivery_path=database,
+        hash_secret="hash-key-with-at-least-32-characters",
+        mcp_endpoint="https://connector.example.com/m3/mcp",
+        mcp_token="separate-connector-token-with-at-least-32-characters",
+    )
+    headers = {"Authorization": "Bearer " + token, "X-M3-Client": "a" * 64}
+    body = {
+        "recipient": "visitor@example.com",
+        "week": "2026-W48",
+        "report_version": report_version(SnapshotRepository(path).load().weeks[0]),
+        "request_id": str(uuid4()),
+    }
+    with TestClient(create_app(settings)) as client:
+        assert (
+            client.post(
+                "/v1/public/email", headers=headers, json={**body, "body": "forged"}
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                "/v1/public/email",
+                headers=headers,
+                json={**body, "recipient": "bad\r\nBcc:bot@example.com"},
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                "/v1/public/email",
+                headers=headers,
+                json={**body, "report_version": "b" * 64},
+            ).status_code
+            == 409
+        )
+        assert (
+            client.post(
+                "/v1/public/email",
+                headers={"Authorization": "Bearer " + token},
+                json=body,
+            ).status_code
+            == 400
+        )
+        first = client.post("/v1/public/email", headers=headers, json=body)
+        assert first.status_code == 202
+        duplicate = client.post("/v1/public/email", headers=headers, json=body)
+        assert duplicate.json()["receipt"] == first.json()["receipt"]
+        assert "visitor@example.com" not in duplicate.text
+        assert client.get("/v1/public/email", headers=headers).json()["remaining"] == 2
+        assert (
+            client.get("/v1/public/email/invalid", headers=headers).status_code == 400
+        )
+        assert (
+            client.get("/v1/public/email/" + "z" * 43, headers=headers).status_code
+            == 404
+        )
+        import time
+
+        for _ in range(30):
+            if sent:
+                break
+            time.sleep(0.05)
+        history = client.get("/v1/email-deliveries", headers=HEADERS)
+        assert history.status_code == 200
+        assert history.json()["items"][0]["week"] == "2026-W48"
+        assert "visitor@example.com" not in history.text
+        assert len(sent) == 1
+        assert sent[0]["body"] == payload["weeks"][0]["markdown"]
+        assert (
+            client.get(
+                "/v1/public/email/" + first.json()["receipt"], headers=headers
+            ).json()["state"]
+            == "SENT"
+        )

@@ -1,26 +1,7 @@
-import OwnerSignIn from "@/components/owner-sign-in";
-import {
-  authConfigured,
-  ownerAuthenticationRequired,
-  ownerSession,
-} from "@/lib/auth";
 import { loadDashboard } from "@/lib/data";
 import Dashboard from "@/components/dashboard";
 export const dynamic = "force-dynamic";
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
-  if (ownerAuthenticationRequired() && !(await ownerSession())) {
-    const query = await searchParams;
-    return (
-      <OwnerSignIn
-        configured={authConfigured()}
-        failed={Boolean(query.error)}
-      />
-    );
-  }
+export default async function Page() {
   const data = await loadDashboard();
   if (!data)
     return (

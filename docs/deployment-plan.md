@@ -1,13 +1,23 @@
 # M3 deployment plan
 
-December 13, 2026. Proceed in verified steps: Railway application API, owner login,
-frontend integration, hosted preview, then reviewed jobs/delivery and production.
-Google sign-in with an explicit owner allowlist is the selected access model.
-The existing Google Workspace MCP remains a separate backend integration.
+December 13, 2026. The selected access model now opens reports and analytics
+without login, with Google sign-in retained only for owner administration.
+Visitor email delivery uses a separate persistent three-per-day India-calendar
+quota and dedicated Gmail MCP capability. No bot verification is required for now.
+See [public access and email rollout](public-access-and-email.md) for the current
+interfaces, configuration, companion patch, verification and manual deployment steps.
+
+**On hold:** remaining project-completion work, including scheduled refresh,
+owner bulk-delivery controls, persistent owner settings, independent quality
+acceptance and broader operational finalization. The visitor queue is included
+in the current implementation; it does not resume that broader backlog.
+
+The new implementation is local. Existing hosted deployment observations below
+remain historical evidence; no new production deployment or live mail is claimed.
 
 ## Architecture and access
 
-Browser → authenticated Next.js server on Vercel → authenticated M3 Python API
+Public browser → Next.js server on Vercel → scoped M3 Python API
 on Railway → private persistent read model and, later, existing SQLite/workflows.
 The browser never receives `M3_API_TOKEN`, MCP tokens or provider credentials.
 The Railway application service has its own volume and one replica; it must not
@@ -24,31 +34,45 @@ Google login will request only OpenID/profile/email, require a verified email,
 and check the exact normalized email against `M3_OWNER_EMAILS` on the server.
 Use a separate OAuth client for the frontend; it does not authorize Drive/Gmail.
 Implement secure HttpOnly sessions, CSRF protection and server-side checks before
-loading report data. Denied accounts must receive no private dashboard payload.
+loading administration data. Public reports do not require a session; denied
+accounts must receive no private administration payload.
 Configure callback URLs for the approved Vercel preview and production domains;
 avoid granting arbitrary deployment domains access. Configure preview and
 production secrets/owner scopes separately. Do not rely on paid preview protection
 as a replacement for application authentication.
 
-## Ordered steps and status
+## Foundation steps and historical status
 
 | Step | Work | Exit evidence | Status |
 | --- | --- | --- | --- |
 | D01 / F02a | Authenticated read-only Python API, typed read model, pagination/filtering, health/readiness, Railway runtime files | Local contract/access/privacy/error tests; real W48/W49 smoke; fail closed on absent/invalid credentials or data | Locally verified; image/hosting pending |
 | D02 / F02b–F03 | Google owner sign-in and server-side frontend API loader | Verified allowlisted login, denied-account checks, no token in browser, API error/loading behavior | Code/local integration verified; live Google login pending OAuth setup |
-| D03 / F06a | New Railway M3 service and private volume; securely seed verified read model | Hosted health/readiness, authenticated reads, denied reads, persistence/restart and one-replica checks | Blocked: observed Railway past-due subscription notice |
-| D04 / F06b | Vercel preview with `frontend` root and server-only API configuration | Protected working URL; owner walkthrough; desktop/mobile/accessibility tests against hosted services | Blocked: Vercel signed out; separate account connection needs approval |
-| D05 / F02c–F04 | Durable jobs and recipient settings, exact reviewed workflow controls | Persistent job IDs/state, idempotency, recovery/restore fences, recipient boundaries and truthful outcomes | Planned |
-| D06 / F07–F08 | Production promotion and operations | Working production URL, owner/monitoring/backups/restore/rollback and end-to-end acceptance | Planned |
+| D03 / F06a | New Railway M3 service and private volume; securely seed verified read model | Hosted health/readiness, authenticated reads, denied reads, persistence/restart and one-replica checks | Hosted health/readiness and unauthenticated access protection verified; restart/persistence acceptance pending |
+| D04 / F06b | Vercel preview with `frontend` root and server-only API configuration | Protected working URL; owner walkthrough; desktop/mobile/accessibility tests against hosted services | Production frontend Ready (user-verified); hosted report API connection pending |
+| D05 / F02c–F04 | Durable jobs and recipient settings, exact reviewed workflow controls | Persistent job IDs/state, idempotency, recovery/restore fences, recipient boundaries and truthful outcomes | On hold |
+| D06 / F07–F08 | Production promotion and operations | Working production URL, owner/monitoring/backups/restore/rollback and end-to-end acceptance | On hold |
 
 D01 does not expose write routes, automatic sending, live connector status or a
 public job queue. Complete one step's exit checks before moving to the next.
 Track engineering checks, local behavior, hosted behavior and external delivery
 separately. Deployment remains unfinished until the relevant hosted checks pass.
 
-## D01 API contract
+## Current implementation steps
 
-All `/v1/*` endpoints require `Authorization: Bearer <M3_API_TOKEN>` from a trusted
+| Step | Work | Status |
+| --- | --- | --- |
+| P01 | Public report projection, anonymous dashboard/permalinks, Google owner administration | Implemented and locally verified; production rollout pending |
+| P02 | Visitor self-addressed report emails, persistent shared cap, duplicate/unknown recovery | Implemented and locally verified; delivery disabled until setup |
+| P03 | Isolated visitor Gmail MCP lane and sender-side cap | Tested companion patch prepared; connector deployment pending |
+| P04 | Manual public rollout followed by controlled live email acceptance | Documented in public-access-and-email.md; not executed |
+
+See [implementation verification](../phase-reports/public-access-email-report.md).
+The existing Railway config continues to work until January 1, 2027; track its
+required Infrastructure-as-Code migration with the held operational work.
+
+## D01 API contract (owner foundation)
+
+The original owner `/v1/*` endpoints require `Authorization: Bearer <M3_API_TOKEN>` from a trusted
 server. Use a separate randomly generated credential of at least 32 characters;
 reject missing/weak configuration at startup. No browser CORS allowlist is needed:
 the Next server calls Railway. Responses are private/no-store, include no raw
@@ -118,3 +142,54 @@ payment or existing MCP configuration was changed. Vercel is on its login screen
 Automatic approval review rejected starting Vercel Google sign-in because app-owner
 login approval did not cover connecting that Google account to Vercel. Explicit
 permission for that hosting-account sign-in is required before retrying.
+
+Vercel access update: the user authorized Vercel sign-in, and subsequent native Chrome inspection confirmed an existing signed-in session and the Priyank Hobby project dashboard at `vercel.com/priyank18`. No additional login or account connection was needed. The earlier Vercel sign-in dependency is resolved; Railway billing and application OAuth/API setup remain to be completed.
+
+## OAuth and import preparation
+
+Google Cloud is now on the selected owner account and My First Project. The
+existing Desktop Client NL Project is unchanged. An additional Web application
+client draft named M3 Review Pulse Web is prepared with local callback
+`http://localhost:3003/api/auth/callback/google`; Create has not been submitted.
+Creating the persistent OAuth credential requires confirmation at that step. Add
+the Vercel callback only after the exact project URL is verified.
+
+The Vercel import form is prepared for `m3-weekly-pulse-groww`, branch `main`,
+root `frontend`, with Next.js detected. It has not been deployed. Automatic
+approval review could not verify the Build and Output Settings control and
+rejected opening it; existing Next.js defaults are retained. Railway was
+rechecked and still displays a past-due subscription notice. No payment, new
+service, credential creation, or deployment was performed.
+
+## Hosted API verification — December 13, 2026
+
+The supplied M3 service at
+`https://m3-weekly-pulse-groww-production.up.railway.app` was checked directly:
+`/healthz` returns 200/ok, `/readyz` returns 503/unavailable, and unauthenticated
+`/v1/weeks` returns 401/UNAUTHORIZED. The application is deployed and protects
+report reads; the selected snapshot is not yet available to its runtime.
+Next: verify `/data` volume ownership/path, securely seed the validated local
+`frontend/.data/dashboard.json` at `/data/service/dashboard.json`, confirm
+readiness/authenticated reads, then configure Vercel's server-only API URL/token.
+The frontend primary production domain was reported Ready by the user at
+`https://m3-weekly-pulse-groww.vercel.app`; Google callback/NEXTAUTH_URL were
+configured manually. Browser automation remains paused.
+
+## Seeded API and frontend redeployment verification
+
+The user uploaded the selected dashboard snapshot through authenticated SSH and
+redeployed Vercel after setting its server-only API URL/token. Direct checks now
+confirm Railway `/readyz` returns 200/ready, unauthenticated `/v1/weeks` returns
+401, and the primary Vercel page returns the protected Google sign-in screen.
+The hosted authenticated owner-dashboard walkthrough, volume restart persistence,
+and durable jobs/delivery acceptance remain separate checks.
+
+## Public rollout started — December 13, 2026
+
+The verified public-access implementation is being prepared for the main-branch
+release. Railway CLI access confirms project proud-enjoyment, the existing M3
+service, one replica and its /data volume. A distinct private public-read token
+is configured in Railway Production, with visitor email explicitly disabled.
+These variable updates skipped deployment; the existing snapshot was preserved.
+Vercel CLI authentication is required before matching Production configuration
+and deployment. No new public deployment or live email is claimed at this point.

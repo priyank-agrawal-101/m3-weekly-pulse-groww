@@ -49,7 +49,9 @@ F01 design and contracts were recorded before coding. The local implementation d
 
 Optional later: **priorities/actions** follow P01/P02 in Product Phase 2. Their absence does not postpone the essential frontend.
 
-Start with the project owner; shared access requires an explicit identity/role design. Recipient access to the currently private Google Doc remains a visible delivery limitation until verified. Alerts/releases and chat remain Phases 12/13, not implicit MVP features.
+Reports and analytics now use public access; Google sign-in protects owner administration.
+The visitor-email flow and held completion backlog are recorded in
+[public access and email](public-access-and-email.md). Recipient access to the currently private Google Doc remains a visible delivery limitation until verified. Alerts/releases and chat remain Phases 12/13, not implicit MVP features.
 
 ## F01 deliverables
 

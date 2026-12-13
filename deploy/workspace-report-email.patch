@@ -1,0 +1,338 @@
+diff --git a/src/http/server.ts b/src/http/server.ts
+index a8fe44d..4f64da7 100644
+--- a/src/http/server.ts
++++ b/src/http/server.ts
+@@ -7,6 +7,7 @@ import { toNodeHandler, toWebRequest, hostHeaderValidation } from '@modelcontext
+ import { Application, type Dependencies, type ToolName } from '../app.js';
+ import type { Config } from '../config.js';
+ import { createServer } from '../server.js';
++import { createVisitorMcp } from '../m3-report-email.js';
+ import { EncryptedCredentialStore } from '../auth/encrypted-credential-store.js';
+ import { GoogleAuth } from '../auth/oauth.js';
+ import { Operations } from '../persistence/operations.js';
+@@ -46,6 +47,7 @@ export async function startHttpServer(config: Config, deps: HttpDependencies = {
+     repository.close();
+   };
+   await ready();
++  const visitor = createVisitorMcp(config, process.env, {auth: deps.auth, api: deps.api});
+   const handler = createMcpHandler(ctx => {
+     const principal = ctx.authInfo;
+     return createServer({ call: async (tool: ToolName, args: unknown) => {
+@@ -84,6 +86,12 @@ export async function startHttpServer(config: Config, deps: HttpDependencies = {
+       json(res, 200, { resource: settings.publicUrl, authorization_servers: [settings.issuer],
+         scopes_supported: scopes, bearer_methods_supported: ['header'], resource_name: 'Google Workspace MCP' }); return;
+     }
++    if (path === '/m3/mcp' && visitor) {
++      if (replacing) throw new HttpError(409, 'BUSY', 'Credentials are being replaced.');
++      activeTools++;
++      try { await visitor.handle(req, res); } finally { activeTools--; }
++      return;
++    }
+     if (path !== '/mcp' && path !== '/admin/credentials') { json(res, 404, { status: 'not_found' }); return; }
+     if (req.method === 'OPTIONS' && path === '/mcp') {
+       res.setHeader('Access-Control-Allow-Methods', 'POST,GET,DELETE,OPTIONS');
+@@ -135,6 +143,7 @@ export async function startHttpServer(config: Config, deps: HttpDependencies = {
+     while ((activeTools > 0 || replacing) && Date.now() < deadline) await new Promise(r => setTimeout(r, 20));
+     const drained = activeTools === 0 && !replacing;
+     await handler.close(); server.closeAllConnections(); await closed;
++    if (drained) await visitor?.close();
+     if (drained) app.close();
+     else log({ category: 'SHUTDOWN_OUTCOME_UNCERTAIN' });
+     return drained;
+diff --git a/src/m3-report-email.ts b/src/m3-report-email.ts
+new file mode 100644
+index 0000000..72629ed
+--- /dev/null
++++ b/src/m3-report-email.ts
+@@ -0,0 +1,166 @@
++/** Isolated M3 capability. Owner MCP tools, gates and allowlists stay unchanged. */
++import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
++import { openSync, closeSync, chmodSync } from 'node:fs';
++import { join } from 'node:path';
++import Database from 'better-sqlite3';
++import { z } from 'zod';
++import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
++import { toNodeHandler } from '@modelcontextprotocol/node';
++import type { Config } from './config.js';
++import { GoogleAuth, type AuthProvider } from './auth/oauth.js';
++import { createCredentialStore } from './auth/store-factory.js';
++import { GoogleWorkspace, type WorkspaceApi } from './google/workspace.js';
++import { prepareEmail, composeEmail } from './preparation/email.js';
++import { validateAddress } from './address.js';
++import { mcpResult } from './server.js';
++
++export const visitorSchema = z.object({
++  recipient: z.string().max(254), week: z.string().regex(/^\d{4}-W\d{2}$/),
++  report_version: z.string().regex(/^[a-f0-9]{64}$/), markdown: z.string().min(1).max(16000),
++  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), operation_key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
++}).strict();
++export const statusSchema = z.object({ operation_key: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
++type Request = z.infer<typeof visitorSchema>;
++interface Row { key: string; day: string; recipient_hash: string; version: string; payload_hash: string;
++  state: string; message_id: string | null; created: number; updated: number }
++export function indiaDay(now: number): string {
++  return new Date(now + 330 * 60000).toISOString().slice(0, 10);
++}
++export function initializeVisitorStore(path: string): void {
++  closeSync(openSync(path, 'wx', 0o600));
++  const db = new Database(path);
++  try {
++    db.exec(`CREATE TABLE visitor_meta(version INTEGER NOT NULL); INSERT INTO visitor_meta VALUES(1);
++      CREATE TABLE visitor_deliveries(key TEXT PRIMARY KEY, day TEXT NOT NULL, recipient_hash TEXT NOT NULL,
++      version TEXT NOT NULL, payload_hash TEXT NOT NULL, state TEXT NOT NULL, message_id TEXT,
++      created INTEGER NOT NULL, updated INTEGER NOT NULL, UNIQUE(day, recipient_hash, version));`);
++  } finally { db.close(); }
++}
++
++export class VisitorEmail {
++  readonly db: Database.Database;
++  private readonly api: WorkspaceApi;
++  private readonly auth: AuthProvider;
++  constructor(private readonly config: Config, private readonly env = process.env,
++    deps: { api?: WorkspaceApi; auth?: AuthProvider; now?: () => number } = {}) {
++    this.api = deps.api ?? new GoogleWorkspace(config);
++    this.auth = deps.auth ?? new GoogleAuth(config, createCredentialStore(config));
++    this.now = deps.now ?? Date.now;
++    if (env.M3_VISITOR_EMAIL_ENABLED !== 'true' || !env.M3_VISITOR_HASH_SECRET || env.M3_VISITOR_HASH_SECRET.length < 32)
++      throw new Error('Visitor email must be deliberately configured.');
++    const origin = new URL(env.M3_VISITOR_PUBLIC_ORIGIN ?? '');
++    if (origin.protocol !== 'https:' || origin.origin !== env.M3_VISITOR_PUBLIC_ORIGIN)
++      throw new Error('An exact HTTPS public report origin is required.');
++    if (!env.M3_VISITOR_SENDER_EMAIL) throw new Error('An exact owner sender address is required.');
++    validateAddress(env.M3_VISITOR_SENDER_EMAIL);
++    const path = env.M3_VISITOR_DB || join(config.dataDir, 'm3-visitor-email.sqlite3');
++    this.db = new Database(path, { fileMustExist: true });
++    this.db.pragma('busy_timeout = 5000');
++    if ((this.db.prepare('SELECT version FROM visitor_meta').get() as {version: number})?.version !== 1)
++      throw new Error('Invalid visitor ledger.');
++    chmodSync(path, 0o600);
++  }
++  private readonly now: () => number;
++  close(): void { this.db.close(); }
++  private receipt(row: Row): Record<string, unknown> {
++    return { operation_state: row.state, report_version: row.version,
++      ...(row.message_id ? { message_id: row.message_id } : {}), ...(row.state === 'failed' ? {no_send: true} : {}) };
++  }
++  status(key: string): Record<string, unknown> {
++    const row = this.db.prepare('SELECT * FROM visitor_deliveries WHERE key=?').get(key) as Row | undefined;
++    return row ? this.receipt(row) : { operation_state: 'not_found' };
++  }
++  async ready(): Promise<Record<string, unknown>> {
++    const session = await this.auth.authorize('gmail_send_email');
++    if (session.email?.toLowerCase() !== this.env.M3_VISITOR_SENDER_EMAIL?.toLowerCase())
++      throw new Error('Connected sender does not match the configured owner.');
++    this.db.prepare('SELECT version FROM visitor_meta').get();
++    return { ready: true };
++  }
++  async send(input: Request): Promise<Record<string, unknown>> {
++    const args = visitorSchema.parse(input);
++    const recipient = validateAddress(args.recipient);
++    const version = createHash('sha256').update(args.week + '\n' + args.markdown).digest('hex');
++    if (version !== args.report_version) throw new Error('Report version mismatch.');
++    const weekNumber = Number(args.week.slice(-2));
++    if (weekNumber < 1 || weekNumber > 53) throw new Error('Invalid report week.');
++    const hash = createHash('sha256').update(JSON.stringify(args)).digest('hex');
++    const existing = this.db.prepare('SELECT * FROM visitor_deliveries WHERE key=?').get(args.operation_key) as Row | undefined;
++    if (existing) {
++      if (existing.payload_hash !== hash) throw new Error('Operation key conflict.');
++      return this.receipt(existing); // dispatching/uncertain are never retried.
++    }
++    // Refresh credentials and compose before committing any provider-dispatch reservation.
++    const session = await this.auth.authorize('gmail_send_email');
++    if (session.email?.toLowerCase() !== this.env.M3_VISITOR_SENDER_EMAIL?.toLowerCase())
++      throw new Error('Connected sender does not match the configured owner.');
++    const email = prepareEmail({to: [recipient], subject: `Groww Weekly Review Pulse | ${args.week}`,
++      body: `${args.markdown}\n\nView this report: ${this.env.M3_VISITOR_PUBLIC_ORIGIN}/reports/${args.week}`},
++      { ...this.config, maxRecipients: 1 });
++    const raw = await composeEmail(email);
++    const recipientHash = createHmac('sha256', this.env.M3_VISITOR_HASH_SECRET!).update(recipient.toLowerCase()).digest('hex');
++    const claim = this.db.transaction(() => {
++      const now = this.now(), day = indiaDay(now);
++      this.db.prepare("DELETE FROM visitor_deliveries WHERE updated<? AND state IN ('succeeded','failed')")
++        .run(now - 30 * 86400000);
++      const prior = this.db.prepare('SELECT * FROM visitor_deliveries WHERE key=?').get(args.operation_key) as Row | undefined;
++      if (prior) {
++        if (prior.payload_hash !== hash) throw new Error('Operation key conflict.');
++        return this.receipt(prior);
++      }
++      const duplicate = this.db.prepare(`SELECT * FROM visitor_deliveries WHERE recipient_hash=? AND version=?
++        AND (day=? OR state IN ('dispatching','uncertain')) ORDER BY created DESC LIMIT 1`)
++        .get(recipientHash, version, day) as Row | undefined;
++      if (duplicate) return this.receipt(duplicate);
++      const usage = this.db.prepare("SELECT count(*) AS count FROM visitor_deliveries WHERE day=? AND state!='failed'")
++        .get(day) as {count: number};
++      const failed = day !== args.day || usage.count >= 3;
++      this.db.prepare('INSERT INTO visitor_deliveries VALUES(?,?,?,?,?,?,?,?,?)').run(args.operation_key, day !== args.day ? args.day : day,
++        recipientHash, version, hash, failed ? 'failed' : 'dispatching', null, now, now);
++      return failed ? {operation_state: 'failed', report_version: version, no_send: true} : null;
++    }).immediate();
++    if (claim) return claim;
++    try {
++      const result = await this.api.sendEmail(session, raw); // exactly one provider call; no automatic retry.
++      if (result.status !== 'sent' || typeof result.message_id !== 'string' || !result.message_id)
++        throw new Error('Unconfirmed Gmail result.');
++      this.db.prepare("UPDATE visitor_deliveries SET state='succeeded',message_id=?,updated=? WHERE key=?")
++        .run(result.message_id, this.now(), args.operation_key);
++    } catch {
++      try { this.db.prepare("UPDATE visitor_deliveries SET state='uncertain',updated=? WHERE key=?")
++        .run(this.now(), args.operation_key); } catch { /* durable dispatching marker still fences retries */ }
++    }
++    return this.status(args.operation_key);
++  }
++}
++
++export function createVisitorMcp(config: Config, env = process.env, deps: {auth?: AuthProvider; api?: WorkspaceApi} = {}) {
++  if (env.M3_VISITOR_EMAIL_ENABLED !== 'true') return null;
++  const token = env.M3_VISITOR_MCP_TOKEN;
++  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token) || token === config.http?.bearerToken || token === config.http?.adminToken)
++    throw new Error('Visitor capability requires a distinct private 32-byte token.');
++  const lane = new VisitorEmail(config, env, deps);
++  const handler = createMcpHandler(() => {
++    const server = new McpServer({name: 'm3-report-email', version: '1.0.0'}, {capabilities: {tools: {}}});
++    server.registerTool('report_email_ready', {description: 'Check dedicated report-email readiness.', inputSchema: z.object({}).strict()},
++      async () => { try { return mcpResult(await lane.ready()); } catch { return mcpResult({ready: false}); } });
++    server.registerTool('report_email_status', {description: 'Read a durable opaque operation receipt without content or addresses.', inputSchema: statusSchema},
++      async args => mcpResult(lane.status(args.operation_key)));
++    server.registerTool('report_email_send', {description: 'Email one exact displayed M3 report. Shared cap: three dispatches per India day. Stable operation key required; uncertain writes never retry.', inputSchema: visitorSchema},
++      async args => { try { return mcpResult(await lane.send(args)); } catch { return mcpResult({operation_state: 'uncertain'}); } });
++    return server;
++  }, {legacy: 'stateless', responseMode: 'json', maxRequestBodySize: 24000,
++    onerror: () => {}, logger: {debug: () => {}, warn: () => {}}});
++  const node = toNodeHandler(handler, {maxRequestBodySize: 24000, onerror: () => {}});
++  return {
++    handle: async (req: Parameters<typeof node>[0], res: Parameters<typeof node>[1]) => {
++      const supplied = Buffer.from(typeof req.headers.authorization === 'string' ? req.headers.authorization : ''), expected = Buffer.from('Bearer ' + token);
++      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
++        res.writeHead(401, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
++        res.end(JSON.stringify({error: 'UNAUTHORIZED'})); return;
++      }
++      await node(req, res);
++    },
++    close: async () => { await handler.close(); lane.close(); },
++  };
++}
+diff --git a/tests/unit/m3-report-email.test.ts b/tests/unit/m3-report-email.test.ts
+new file mode 100644
+index 0000000..b52487c
+--- /dev/null
++++ b/tests/unit/m3-report-email.test.ts
+@@ -0,0 +1,119 @@
++import { afterEach, expect, it, vi } from 'vitest';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, dirname } from 'node:path';
++import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
++import { startHttpServer } from '../../src/http/server.js';
++import { createHash, randomBytes } from 'node:crypto';
++import { loadConfig } from '../../src/config.js';
++import { VisitorEmail, initializeVisitorStore, indiaDay, createVisitorMcp } from '../../src/m3-report-email.js';
++
++const cleanup: (() => void)[] = [];
++afterEach(() => { cleanup.splice(0).reverse().forEach(fn => fn()); vi.unstubAllEnvs(); });
++function setup() {
++  const root = mkdtempSync(join(tmpdir(), 'm3-visitor-'));
++  cleanup.push(() => rmSync(root, {recursive: true, force: true}));
++  const path = join(root, 'visitor.sqlite');
++  initializeVisitorStore(path);
++  const env = {M3_VISITOR_EMAIL_ENABLED: 'true', M3_VISITOR_DB: path,
++    M3_VISITOR_PUBLIC_ORIGIN: 'https://m3-weekly-pulse-groww.vercel.app',
++    M3_VISITOR_HASH_SECRET: randomBytes(32).toString('hex'), M3_VISITOR_SENDER_EMAIL: 'owner@example.com'};
++  const config = loadConfig({LOG_LEVEL: 'silent'}); // All original owner write gates remain disabled.
++  const api = {sendEmail: vi.fn(async () => ({status: 'sent', message_id: 'message-1'})),
++    createDraft: vi.fn(async () => ({})), sendDraft: vi.fn(async () => ({})),
++    createDocument: vi.fn(async () => ({})), getDocument: vi.fn(async () => ({document_id:'id',document_title:'title',document_url:'url',tabs:[]})),
++    readDocument: vi.fn(async () => ({document_id:'id',document_title:'title',document_url:'url',tabs:[],text:'',end_index:1,replaceable:true})),
++    replaceText: vi.fn(async () => ({})), appendText: vi.fn(async () => ({}))};
++  const auth = {authorize: vi.fn(async () => ({namespace:'account',accessToken:'not-real',scopes:[],email:'owner@example.com'})),
++    status: vi.fn(async () => ({}))};
++  let now = Date.parse('2026-12-13T18:29:59Z');
++  const lane = new VisitorEmail(config, env, {api, auth, now: () => now});
++  cleanup.push(() => { if (lane.db.open) lane.close(); });
++  const args = (recipient='visitor@example.com') => ({recipient,week:'2026-W49', markdown:'# Exact report',
++    report_version: createHash('sha256').update('2026-W49\n# Exact report').digest('hex'),
++    day: indiaDay(now), operation_key: randomBytes(32).toString('base64url')});
++  return {lane,api,args,env,config,auth,advance: () => {now += 1000;}};
++}
++
++it('caps four concurrent requests at three provider dispatches', async () => {
++  const {lane,api,args}=setup();
++  const results = await Promise.all([0,1,2,3].map(n => lane.send(args(`visitor${n}@example.com`))));
++  expect(api.sendEmail).toHaveBeenCalledTimes(3);
++  expect(results.filter(r => r.operation_state === 'succeeded')).toHaveLength(3);
++  expect(results.filter(r => r.no_send === true)).toHaveLength(1);
++});
++it('deduplicates concurrent requests and new operation keys', async () => {
++  const {lane,api,args}=setup();
++  const request=args();
++  await Promise.all([lane.send(request),lane.send(request),lane.send(args())]);
++  expect(api.sendEmail).toHaveBeenCalledTimes(1);
++  expect(lane.status(request.operation_key).operation_state).toBe('succeeded');
++});
++it('allows repeat delivery on the next India day and refuses stale-day dispatch', async () => {
++  const {lane,api,args,advance}=setup();
++  await lane.send(args());
++  const stale = args('other@example.com');
++  advance();
++  expect((await lane.send(stale)).no_send).toBe(true);
++  await lane.send(args());
++  await lane.send(args("other@example.com"));
++  expect(api.sendEmail).toHaveBeenCalledTimes(3);
++});
++it('preserves uncertain dispatches and refuses new-key duplicates across days', async () => {
++  const {lane,api,args,advance,config,env,auth}=setup();
++  api.sendEmail.mockRejectedValueOnce(new Error('timeout'));
++  const request=args();
++  expect((await lane.send(request)).operation_state).toBe('uncertain');
++  advance();
++  expect((await lane.send(args())).operation_state).toBe('uncertain');
++  lane.close();
++  const restarted = new VisitorEmail(config, env, {api, auth});
++  cleanup.push(() => restarted.close());
++  expect(restarted.status(request.operation_key).operation_state).toBe('uncertain');
++  await restarted.send(args());
++  expect(api.sendEmail).toHaveBeenCalledTimes(1);
++});
++it('validates exact report content and owner sender without touching owner gates', async () => {
++  const {lane,api,args,config,auth}=setup();
++  await expect(lane.send({...args(),markdown:'forged'})).rejects.toThrow('version');
++  await expect(lane.send({...args(),recipient:'visitor@example.com\r\nBcc:bot@example.com'})).rejects.toThrow();
++  auth.authorize.mockResolvedValueOnce({namespace:'account',accessToken:'not-real',scopes:[],email:'other@example.com'});
++  await expect(lane.ready()).rejects.toThrow('sender');
++  expect(api.sendEmail).not.toHaveBeenCalled();
++  expect(config.allowedAddresses).toEqual([]);
++  expect(config.sendEnabled).toBe(false);
++  expect(config.dryRun).toBe(true);
++  expect(createVisitorMcp(config,{})).toBe(null);
++});
++it('never initializes a missing persistent store or reuses a weak capability token', () => {
++  const {config,env}=setup();
++  expect(() => new VisitorEmail(config,{...env,M3_VISITOR_DB:'/missing/visitor.sqlite'})).toThrow();
++  expect(() => createVisitorMcp(config,{...env,M3_VISITOR_MCP_TOKEN:'weak'})).toThrow();
++});
++
++it('isolates its HTTP token and MCP tools from the owner endpoint', async () => {
++  const {env,auth,api,args} = setup();
++  const ownerToken = randomBytes(32).toString('base64url');
++  const visitorToken = randomBytes(32).toString('base64url');
++  for (const [key,value] of Object.entries({...env,M3_VISITOR_MCP_TOKEN: visitorToken})) vi.stubEnv(key,value);
++  const config = loadConfig({MCP_TRANSPORT:'streamable-http',MCP_AUTH_MODE:'bearer',MCP_BEARER_TOKEN:ownerToken,
++    CREDENTIAL_STORE:'encrypted-file',CREDENTIAL_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
++    APP_DATA_DIR:dirname(env.M3_VISITOR_DB),MCP_PUBLIC_URL:'http://127.0.0.1:3000/mcp',LOG_LEVEL:'silent'});
++  config.http!.port=0;
++  const handle=await startHttpServer(config,{auth,api});
++  const address=handle.server.address();
++  const root=`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
++  const client = new Client({name:'visitor-test',version:'1.0.0'});
++  try {
++    for (const token of ['',ownerToken]) expect((await fetch(root+'/m3/mcp',{method:'POST',headers:{Authorization:'Bearer '+token},body:'{}'})).status).toBe(401);
++    expect((await fetch(root+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+visitorToken},body:'{}'})).status).toBe(401);
++    await client.connect(new StreamableHTTPClientTransport(new URL(root+'/m3/mcp'),{requestInit:{headers:{Authorization:'Bearer '+visitorToken}}}));
++    expect((await client.listTools()).tools.map(tool=>tool.name).sort()).toEqual(['report_email_ready','report_email_send','report_email_status']);
++    expect((await client.callTool({name:'report_email_ready',arguments:{}})).structuredContent).toEqual({ready:true});
++    const request={...args(),day:indiaDay(Date.now())};
++    const result=await client.callTool({name:'report_email_send',arguments:request});
++    expect(result.structuredContent).toMatchObject({operation_state:'succeeded',report_version:request.report_version});
++    expect(api.sendEmail).toHaveBeenCalledTimes(1);
++    expect((await client.callTool({name:'report_email_status',arguments:{operation_key:request.operation_key}})).structuredContent).toMatchObject({operation_state:'succeeded'});
++  } finally {await client.close();await handle.close();}
++});

@@ -1779,3 +1779,28 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.report-email {
+  margin-top: 1.25rem;
+}
+.report-email form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.report-email label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.report-email input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #d7dfeb);
+  border-radius: 8px;
+  background: white;
+  color: #0a2540;
+}
+.report-email [role="status"] {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}

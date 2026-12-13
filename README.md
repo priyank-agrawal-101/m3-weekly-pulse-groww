@@ -2,6 +2,15 @@
 
 Public Groww reviews → classified themes → evidence-backed weekly pulse.
 
+## Current access change
+
+Public reports and analytics, Google owner-only administration, and a persistent
+three-email-per-India-day visitor flow are implemented locally. The accompanying
+Gmail MCP extension is provided as a tested deployment patch. Manual production
+rollout and a controlled live email test remain; broader completion work is on
+hold. See [public access and email](docs/public-access-and-email.md) and the
+[implementation verification](phase-reports/public-access-email-report.md).
+
 ## Latest report
 
 The latest local report is `data/pulse/2026-W49.md`, with matching HTML and JSON. The validated 132-word pulse accounts for 793/793 reviews for November 30–December 6, with three exact quotes, three supported actions and a positive section. Apple returned no reviews; sample coverage is incomplete. The review combines saved Groq/policy assignments and source-first IDE review, not independent human acceptance.

@@ -96,8 +96,8 @@ export type Evidence = {
   feedback: string[];
 };
 export type Pulse = {
-  analysis_id: string;
-  execution_id: string;
+  analysis_id?: string;
+  execution_id?: string;
   week_start: string;
   week_end: string;
   eligible_reviews: number;
@@ -125,7 +125,8 @@ export type Week = {
   human_accepted: boolean;
   analytics: Record<Scope, Analytics>;
   evidence: Evidence[];
-  run: {
+  report_version?: string;
+  run?: {
     id: string;
     created_at: string;
     status: string;
@@ -139,4 +140,16 @@ export type DashboardData = {
   generated_at: string;
   latest_week: string;
   weeks: Week[];
+};
+
+export type DeliveryHistory = {
+  enabled: boolean;
+  items: {
+    id: string;
+    day: string;
+    week: string;
+    state: string;
+    created: number;
+    updated: number;
+  }[];
 };
