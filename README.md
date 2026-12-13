@@ -4,11 +4,14 @@ Public Groww reviews → classified themes → evidence-backed weekly pulse.
 
 ## Current access change
 
-Public reports and analytics, Google owner-only administration, and a persistent
-three-email-per-India-day visitor flow are implemented locally. The accompanying
-Gmail MCP extension is provided as a tested deployment patch. Manual production
-rollout and a controlled live email test remain; broader completion work is on
-hold. See [public access and email](docs/public-access-and-email.md) and the
+Public reports and analytics are live at https://m3-weekly-pulse-groww.vercel.app.
+Google sign-in protects owner administration. Visitor report email delivery uses
+separate persistent ledgers, an isolated Gmail MCP capability and a shared
+three-per-India-day allowance. One controlled live W49 send was confirmed; replay
+reused its receipt and did not consume another slot. Both private ledgers were
+backed up. Broader completion work remains on hold. See
+[public access and email](docs/public-access-and-email.md), the
+[deployment plan](docs/deployment-plan.md), and
 [implementation verification](phase-reports/public-access-email-report.md).
 
 ## Latest report

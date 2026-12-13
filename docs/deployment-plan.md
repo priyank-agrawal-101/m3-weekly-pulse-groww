@@ -218,3 +218,27 @@ separate volumes, with the correct service-user ownership. Private visitor
 credentials have been configured while M3 sending remains disabled pending
 connector readiness and the controlled live acceptance test. Owner write gates
 and Google sign-in settings remain unchanged.
+
+## Live visitor email acceptance — December 13, 2026
+
+The isolated connector is healthy at commit 82147a8 and its readiness check
+verifies the exact approved Gmail sender. The owner account's existing compose
+scope permits the profile read; no new Google permission or owner gate change
+was required. M3 and Vercel Production now have matching private email credentials,
+and visitor delivery is enabled with the persistent three-per-India-day limit.
+
+One controlled W49 visitor request to the approved owner address returned a
+queued receipt and subsequently SENT, backed by Gmail confirmation. The shared
+quota decreased from three to two. Replaying the identical request returned the
+same SENT receipt with no additional quota consumption. The connector and M3
+ledgers each contain one confirmed delivery record. Both ledgers have consistent
+private backups on their own volumes. M3 restart/persistence verification is next.
+No claim of inbox receipt or independent semantic acceptance is made.
+
+M3's explicit redeployment completed successfully. Subsequent live checks
+confirmed readiness, the original SENT receipt, and two remaining shared slots.
+The persistent queue and confirmed send therefore survived service replacement
+without a second delivery. Public browsing and visitor email are enabled.
+The next reset is midnight Asia/Kolkata; actual inbox receipt remains a user
+check, separate from Gmail's confirmed sending. The broader completion backlog
+remains on hold. Private secrets, receipt details and ledger backups are not in Git.

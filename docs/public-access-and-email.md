@@ -142,7 +142,8 @@ Enabled M3 startup checks connector readiness and refuses to start with missing
 storage, wrong sender authorization or a missing capability. Reserve a controlled
 live test for the owner's address; it consumes one of that day's three slots.
 Confirm Gmail's sent result, the receipt and counter, then restart and verify
-the used slot persists. No live mail was sent during engineering tests.
+the used slot persists. No live mail was sent during engineering tests. A separately authorized
+production acceptance test has since confirmed one W49 send; see the deployment plan.
 
 ## Failure, backup and rollback
 

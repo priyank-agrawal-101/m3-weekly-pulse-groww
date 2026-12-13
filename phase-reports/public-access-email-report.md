@@ -69,3 +69,13 @@ credentials or ledgers. Restored state must be reconciled with sending disabled.
 Public production acceptance and the separately authorized email rollout are
 recorded in the deployment plan. This report's original local/no-live-write
 statements describe implementation verification before that rollout.
+
+The subsequently authorized production acceptance test confirmed one Gmail send
+through the public visitor form. A replay returned the same receipt and preserved
+the shared remaining quota at two. Both ledgers were backed up privately; no
+owner Gmail write gate or frontend Google scope was changed. This live evidence
+is separate from the original mocked engineering verification above.
+
+An explicit production M3 redeployment subsequently passed readiness and retained
+the original SENT receipt and two remaining shared slots. Public browsing and
+visitor email are now enabled, with the wider completion backlog still on hold.
