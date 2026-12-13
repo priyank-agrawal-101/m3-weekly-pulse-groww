@@ -1,5 +1,6 @@
 # M3 project conventions
 
+- M3 completion work is on hold. Follow docs/next-action-plan.md when the user explicitly resumes it; preparing that plan does not authorize implementation, deployment, scheduled jobs or external delivery.
 - Keep application code in src/groww_pulse, organized by responsibility. Add files only for implemented behavior.
 - Canonical sanitized inputs belong in data/normalized. Do not persist raw reviewer identities or print credentials/private keys.
 - Write new analysis attempts to data/archive/analyzed and run outputs to data/archive/runs. Keep historical evidence immutable.

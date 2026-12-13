@@ -9,7 +9,8 @@ Google sign-in protects owner administration. Visitor report email delivery uses
 separate persistent ledgers, an isolated Gmail MCP capability and a shared
 three-per-India-day allowance. One controlled live W49 send was confirmed; replay
 reused its receipt and did not consume another slot. Both private ledgers were
-backed up. Broader completion work remains on hold. See
+backed up. Broader completion work remains on hold. The ordered
+[next action plan and resume rule](docs/next-action-plan.md) is saved for later. See
 [public access and email](docs/public-access-and-email.md), the
 [deployment plan](docs/deployment-plan.md), and
 [implementation verification](phase-reports/public-access-email-report.md).
