@@ -44,5 +44,6 @@ class Pulse(Contract):
     quotes: list[EvidenceExcerpt] = Field(max_length=3)
     actions: list[ActionIdea] = Field(max_length=3)
     working_well: str
+    trend_note: str | None = Field(default=None, min_length=1, max_length=500)
     shortages: list[str]
     provisional: bool = True

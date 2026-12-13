@@ -116,6 +116,19 @@ Action rules:
 - Confirm that the selected connector supports draft creation and sending. A connector that only creates drafts does not fulfill this project's delivery requirement.
 - Return the delivery status and message reference when provided by the connector. A created draft is not a sent email; an accepted send request does not prove inbox delivery.
 
+### 5.6 Essential frontend and deployment
+
+**User clarification — December 13, 2026:** the frontend is required for project essentials, not Product Phase 2. Design, implement, integrate, validate and deploy a responsive interface for the M3 workflow before calling the project complete.
+
+- Provide overview/pulse/evidence, available analytics, run status/history and recipient/delivery controls, with responsive and accessible loading/empty/error/uncertain states.
+- Support one to five valid distinct recipients and the currently supported exact-action review/status flow; preserve backend validation and duplicate protection.
+- Connect an authenticated application API with durable processing/state. The existing CLI/Workspace MCP is not by itself a deployed application API.
+- Vercel is the proposed frontend host; Next.js plus a separate persistent Python backend on Railway is proposed. Confirm deployment details during implementation.
+- Demonstrate a working preview and production frontend, end-to-end operation, recovery and operational ownership. Keep credentials server-side.
+- Optional P01/P02 priority/action management, alerts/releases and chat remain Product Phase 2 and do not block essential frontend completion.
+
+See [frontend-roadmap.md](frontend-roadmap.md) for the required F01–F08 tasks. This records an agreed project requirement; the original assignment text remains unchanged.
+
 ## 6. Secondary requirements — reliability and analysis
 
 Detailed feature requirements are maintained in [feature-requests.md, secondary enhancements](feature-requests.md#3-secondary-enhancement-index).
@@ -167,6 +180,9 @@ Define each feature's data contracts, UX, edge cases, and acceptance checks befo
 ## 9. Acceptance criteria
 
 ### Primary completion
+
+- [ ] Design, implement, integrate, validate and deploy the essential responsive frontend and persistent application backend, with a working production URL.
+- [ ] Demonstrate core report/evidence/run/recipient flows, accessible states, authentication and safe recovery from the frontend.
 
 - [ ] Import a permitted review export covering approximately 8–12 weeks, or explicitly disclose limited available coverage.
 - [ ] Select a completed reporting week and identify source coverage.

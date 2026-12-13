@@ -53,6 +53,8 @@ KNOWN_CODES = frozenset(
         "SEND_DISABLED",
         "DRAFT_DISABLED",
         "APPEND_DISABLED",
+        "CREATE_DISABLED",
+        "REPLACE_DISABLED",
         "POLICY_DENIED",
         "CONFIRMATION_REQUIRED",
         "CONFLICT",
@@ -133,6 +135,105 @@ class LimitedStream(httpx.AsyncByteStream):
         await self.stream.aclose()
 
 
+def validate_allowed_call(name: Any, args: Any) -> None:
+    """Guard each exact coordinator payload, including dynamic Doc calls."""
+    if not isinstance(args, dict):
+        raise MCPError("MCP_PREVIEW_ONLY")
+    if name == "google_auth_status" and args == {}:
+        return
+    if name in {"google_docs_get_document_info", "google_docs_read_document"} and (
+        set(args) <= {"document_id", "tab_id"}
+        and isinstance(args.get("document_id"), str)
+    ):
+        return
+    if name in PREVIEWS and args == PREVIEWS[name]:
+        return
+    if name == "gmail_get_operation_status":
+        if (
+            set(args) == {"tool", "idempotency_key"}
+            and args.get("tool") in {"gmail_create_draft", "gmail_send_draft"}
+            and isinstance(args.get("idempotency_key"), str)
+            and args["idempotency_key"]
+        ):
+            return
+        raise MCPError("MCP_PREVIEW_ONLY")
+    if name == "gmail_send_draft":
+        if set(args) <= {
+            "draft_id",
+            "to",
+            "subject",
+            "body",
+            "idempotency_key",
+            "dry_run",
+            "confirm_send",
+        }:
+            if args.get("dry_run") is True and args.get("confirm_send") is False:
+                return
+            if (
+                args.get("dry_run") is False
+                and args.get("confirm_send") is True
+                and isinstance(args.get("draft_id"), str)
+                and args["draft_id"]
+                and isinstance(args.get("idempotency_key"), str)
+                and args["idempotency_key"]
+            ):
+                return
+        raise MCPError("MCP_PREVIEW_ONLY")
+    if name in {"gmail_create_draft", "gmail_send_email"}:
+        email_confirmation = (
+            "confirm_create_draft" if name == "gmail_create_draft" else "confirm_send"
+        )
+        if set(args) <= {
+            "to",
+            "subject",
+            "body",
+            "idempotency_key",
+            "dry_run",
+            email_confirmation,
+        }:
+            if args.get("dry_run") is True and args.get(email_confirmation) is False:
+                return
+            if (
+                name == "gmail_create_draft"
+                and args.get("dry_run") is False
+                and args.get(email_confirmation) is True
+                and isinstance(args.get("idempotency_key"), str)
+                and args["idempotency_key"]
+            ):
+                return
+        raise MCPError("MCP_PREVIEW_ONLY")
+    confirmation = {
+        "google_docs_append_text": "confirm_append",
+        "google_docs_create_document": "confirm_create",
+        "google_docs_replace_text": "confirm_replace",
+    }.get(name)
+    fields = {
+        "google_docs_append_text": {"document_id", "tab_id", "text", "separator"},
+        "google_docs_create_document": {"title"},
+        "google_docs_replace_text": {
+            "document_id",
+            "tab_id",
+            "text",
+            "required_revision_id",
+        },
+    }.get(name, set())
+    if confirmation and set(args) <= fields | {
+        confirmation,
+        "dry_run",
+        "idempotency_key",
+    }:
+        if args.get("dry_run") is True and args.get(confirmation) is False:
+            return
+        if (
+            args.get("dry_run") is False
+            and args.get(confirmation) is True
+            and isinstance(args.get("idempotency_key"), str)
+            and args["idempotency_key"]
+        ):
+            return
+    raise MCPError("MCP_PREVIEW_ONLY")
+
+
 class PreviewTransport(httpx.AsyncBaseTransport):
     """Enforce byte/call limits and preview policy before any HTTP dispatch."""
 
@@ -148,26 +249,7 @@ class PreviewTransport(httpx.AsyncBaseTransport):
         self.failure: str | None = None
         self.allowed_calls = allowed_calls or {"google_auth_status": {}, **PREVIEWS}
         for name, args in self.allowed_calls.items():
-            if name == "google_auth_status" and args == {}:
-                continue
-            if name == "google_docs_get_document_info" and set(args) <= {
-                "document_id",
-                "tab_id",
-            }:
-                continue
-            if name in PREVIEWS and args == PREVIEWS[name]:
-                continue
-            if name == "google_docs_append_text" and (
-                (args.get("dry_run") is True and args.get("confirm_append") is False)
-                or (
-                    args.get("dry_run") is False
-                    and args.get("confirm_append") is True
-                    and isinstance(args.get("idempotency_key"), str)
-                    and bool(args["idempotency_key"])
-                )
-            ):
-                continue
-            raise MCPError("MCP_PREVIEW_ONLY")
+            validate_allowed_call(name, args)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         try:
@@ -185,6 +267,7 @@ class PreviewTransport(httpx.AsyncBaseTransport):
                 if method == "tools/call":
                     params = payload.get("params", {})
                     name, args = params.get("name"), params.get("arguments", {})
+                    validate_allowed_call(name, args)
                     if (
                         name not in self.allowed_calls
                         or args != self.allowed_calls[name]
@@ -308,6 +391,8 @@ def google_status(value: dict[str, Any]) -> dict[str, Any]:
         "gmail_draft_enabled",
         "gmail_send_enabled",
         "docs_append_enabled",
+        "docs_create_enabled",
+        "docs_replace_enabled",
         "dry_run",
     ):
         if type(value.get(key)) is bool:
@@ -321,7 +406,12 @@ def google_status(value: dict[str, Any]) -> dict[str, Any]:
     if isinstance(capabilities, dict):
         safe["capabilities"] = {
             name: capabilities[name]
-            for name in ("gmail_create_draft", "gmail_send_email", "google_docs")
+            for name in (
+                "gmail_create_draft",
+                "gmail_send_email",
+                "gmail_send_draft",
+                "google_docs",
+            )
             if type(capabilities.get(name)) is bool
         }
     if value.get("code") in KNOWN_CODES:

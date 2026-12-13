@@ -71,3 +71,11 @@ Later model/prompt/routing optimizations must meet the same thresholds and compa
 ## Phase 5 local replay measurement
 
 The same 685-review baseline is reproduced with five decisions, six tools and five returned records; provider calls/tokens are zero. Conservative reservations are about 70,000 tokens across repeated schemas/context and are not billed usage. Loop timing is milliseconds locally, excluding retrieval initialization and live inference. No live model latency/cost or quality superiority is claimed. The persisted run has `baseline-comparison.json`.
+
+## Phase 8 — December 13, 2026
+
+The bounded fresh snapshot has 3,000 Google Play reviews and no returned Apple reviews. Import selects 793 current-week and 2,303 contextual usable records. Five disposable-state measurements produced median import times of 58.4 ms cold, 6.4 ms cached and 57.0 ms incremental; cached counts match and one benchmark-only addition increases the weekly count by exactly one. This is local ingestion, not inference; no tail latency claim is made.
+
+The two paced/deferred Groq attempts took approximately 11 and 140 seconds and reported seven calls, 10,656 input tokens, 10,724 output tokens, 87,971 reserved tokens for unknown usage and USD 0.05232095 estimated list-price cost. They stopped short of full classification. The IDE source-first review completed 175 deferred cases using saved decisions under a distinct provider/cache identity; it is not measured live inference or independent semantic acceptance. A real unchanged full-analysis rerun validates 793 cached assignments in 80.6 ms with identical metrics and zero provider calls. The proposed unchanged-local 30-second target is satisfied on this measured workload. The 1,000-review live model/quality targets remain unaccepted.
+
+The live Docs pilot used five requests for creation, five for successful revision preparation after the read fix and seven for replacement/body readback. Saved confirmed replacement replay uses zero requests. Post-restoration verification uses five read-only requests. These are separate from model/ingestion timings. See [Phase 8](../phase-reports/phase8-report.md) and `scripts/benchmark_local.py` for reproducible scope and limits.

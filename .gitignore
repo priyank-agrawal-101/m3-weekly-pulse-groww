@@ -16,5 +16,14 @@ build/
 .ruff_cache/
 *.sqlite3
 *.sqlite3-*
+*.workflow-locks/
 .DS_Store
 .vscode/
+
+# Frontend build and private generated review payloads.
+frontend/node_modules/
+frontend/.next/
+frontend/.data/
+frontend/test-results/
+frontend/playwright-report/
+frontend/*.tsbuildinfo

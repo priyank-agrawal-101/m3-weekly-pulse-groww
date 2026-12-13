@@ -95,3 +95,47 @@ from unit tests or file creation alone. See the Phase 3 report for final live ru
 ## Phase 5 — December 12, 2026
 
 A structured model tool request is a proposal, not execution. The application validates an allowlisted request, reads scoped evidence and returns untrusted results. The agent chooses excerpts/actions; the coordinator validates facts, budgets and final Pulse before local persistence. Offline replay demonstrates this boundary without provider quota, but cannot establish live model quality, inference latency or independent acceptance.
+
+
+## Phase 6C — December 13, 2026
+
+Creating a Doc and writing its content are two external effects. Persist the confirmed creation ID and reuse it when replacement fails; a fresh creation key would risk duplicate weekly Docs. A Google revision is an edit precondition, not an idempotency key: the revision prevents overwriting intervening edits, while the key prevents repeating the same request after replay or a lost reply. Replacement deletes only the selected plain paragraph body, preserving Google's final newline and using API-provided UTF-16 offsets. A confirmed batch still needs exact text readback. Body text does not establish page layout or recipient access.
+
+The selected MCP server now has locally verified create/read/replace tools and eight-tool discovery. M3 must discover their deployed schemas before adding adapter calls. Offline tests (135 server tests) verify policy, endpoint construction and recovery, not actual Google creation or full delivery acceptance. No model call, Google write, deployment or Gmail action occurred during this increment.
+
+
+Phase 6C deployment follow-up: the user approved the v0.2.0 release. Railway's active deployment matched the pushed GitHub commit. Authenticated discovery verified all eight schemas and forced five dry-run previews; Google authorization and all gates remained correct after an explicit container restart with the same volume. A running service, discovered capability, successful preview and completed Google write are separate outcomes. This step demonstrated the first three and authorization persistence, not document creation or delivery.
+
+
+M3 integration follow-up: the application now saves creation and replacement separately. Replaying a confirmed creation returns its saved Doc ID; an unknown action stops with no new request. The report's actual week identifies publication, so an old append and a new creation cannot both publish the same week. Revision checking protects against intervening edits; payload/key checking protects against changed retries. Exact body readback is recorded after confirmed replacement, and readback failures retry only a read. All 155 tests and a Railway forced preview using the validated 125-word report passed; its existing confirmed publication was protected, not republished.
+
+
+## Phase 7 — December 13, 2026
+
+An email preview is not a saved draft, and a saved draft is not a sent email. Sending a new message with the same body does not send the recorded draft. M3 now prepares exact report/link/recipient packages and records draft creation separately from sending, reusing the confirmed document and avoiding another model run. Explicit recipient correction is safe before dispatch; after an external effect may have occurred, keep its identity/state and reconcile rather than invent a new key. All 171 tests and real-report draft/send previews passed in a single bounded session; no email was delivered.
+
+
+Critical send follow-up: sending the saved draft now uses its recorded ID, while the exact approved MIME content is supplied in the same drafts.send request. A request key alone cannot prevent another key from repeating the same draft, so the server also reserves account/draft identity and M3 guards logical week. Status reconciliation compares canonical payload hashes and references before accepting success; missing server history is not evidence of failure. All 145 server tests, 185 client tests and deployed forced previews passed, without any live email action.
+
+
+Live pilot follow-up: the reviewed Gmail draft was created, then that same saved draft was sent once. Separate confirmed draft and send records persisted through the restoration redeploy; read-only status matched the message reference, and replay made zero HTTP requests. Gmail's accepted send is not independent proof of receipt or Doc access. All temporary permissions were restored, while the user's new maximum of five recipients was retained in server configuration and M3 validation. Future frontend entry must enforce the same 1–5 constraint.
+
+Coordinator follow-up: a workflow's progress comes from confirmed effect checkpoints, rather than a guessed stage counter. Schema 8 pins its report/configuration/recipient identity and retains package paths. The OS releases a writer lock after a crash, while uncertain durable claims keep writes blocked. Recovering a missing package pointer reuses the saved revision; a failed body readback retries only a read. Each approval names one already-prepared action/package. All 194 tests and isolated real-W48 replay pass; no new live effect occurred. Import/analysis remain separately bounded, and unattended delivery remains unresolved.
+
+
+## Phase 8 — December 13, 2026
+
+A restored PREPARED checkpoint can lag a real write, so restoration now fences all new effects until the operator reconciles external history. Confirmed replay remains available. The source database/key/configuration bundle retained every effect row after restore, with the guard active. A crashed process releases its OS lock without deleting the lock file. Health signals remain local and content-free.
+
+The fresh snapshot supplied 793 weekly reviews. Groq deferral was preserved, then the IDE assistant reviewed the remaining 175 with explicit separate provenance. A fresh 60-case set remains unlabeled; deterministic checks and group audits do not establish independent semantic acceptance. Five cold/cached/incremental import measurements and 793-hit analysis revalidation preserve counts/metrics with zero extra provider calls.
+
+The approved W49 Doc was created once. Google rejected the original body-read projection; a tested two-line fix was separately approved/published/deployed, and the same Doc then read successfully. Revision-guarded filling and exact readback passed; replay made zero requests. Browser inspection showed first-page fit/private-owner access, and all temporary permissions were restored and verified. All 208 M3 tests and 145 server tests pass. Broader server restoration, independent labels and unattended authorization remain separate gates.
+
+
+## Phases 9–10 — December 13, 2026
+
+Theme share is computed from scoped eligible reviews, not generated arithmetic. Google Play W48/W49 counts are 669/793; Apple’s missing week blocks Apple and pooled comparisons. The old snapshot predates week end, so the trend is explicitly a partial imported-sample comparison. A separate 160-word validated draft preserves the selected published report.
+
+Sentiment, journey, feedback types and request/experience groups are independent fields. Ratings are not text sentiment. Exact cues and uncertain/unknown outcomes keep the finite-rule baseline inspectable. A source-first 31-case tuning check exposed negation, requests, locale vocabulary and family-option ambiguities; preserved refinements pass that sample without claiming human acceptance. Sixty disjoint candidates remain unlabeled.
+
+Stable candidate groups retain anonymous evidence and current/per-store historical counts. Repeated praise means distinct reviews; hypotheses are not measured conversion/retention/revenue or accepted roadmap work. All 242 tests pass, local combined/separate fields agree, and cached reruns reuse all 1,478 labels with no provider calls. No Google/email write or primary-classification change occurred.

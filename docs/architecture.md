@@ -26,7 +26,7 @@ The implementation sequence, tasks, and milestones are in [implementation-plan.m
 
 ## 3. Recommended shape and technology choices
 
-Use a **local Python application with one bounded agent, an explicit workflow coordinator, and persistent run state**. A command-line interface is sufficient for the initial product. Choose a browser interface when the dashboard requirements are defined.
+Use a **local Python application with one bounded agent, an explicit workflow coordinator, and persistent run state**. The CLI demonstrates the backend foundation. A designed, integrated and deployed browser frontend is now required for essential project completion; optional priorities/action management follows separately.
 
 | Concern | Recommendation | Reason and qualification |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Use a **local Python application with one bounded agent, an explicit workflow co
 | Input processing | Standard CSV/JSON readers and an RSS parser | Keep schema mapping explicit; add heavier data libraries only if needed. |
 | Presentation | Shared pulse renderer for text, email HTML, and document content | Prevent document/email drift; escape source text correctly. |
 | Verification | Focused `pytest` checks and a small human-reviewed evaluation set | Test meaningful data, evidence, and external-action failure cases. |
-| Phase 2 UI | Candidate: Streamlit; API/service split only if later needed | A local dashboard can reuse application services. A multi-user deployment needs separate identity and access design. |
+| Essential frontend | Proposed: Next.js/TypeScript UI on Vercel; separate Python API/jobs on Railway | User-requested direction, not implemented. Preserve persistent state and define identity/access before sharing. |
 
 A vector database, multiple agents, Kubernetes, and a distributed task queue are not prerequisites. Their adoption would require a demonstrated retrieval, scale, or deployment need.
 
@@ -578,7 +578,7 @@ m3-weekly-pulse-groww/
 │   ├── edge-cases.md                 # Scenarios, expected states, and verification
 │   ├── memory-design.md              # State, evidence, cache, retention, later chat memory
 │   ├── ux-flows.md                   # Operator and stakeholder journeys/error recovery
-│   ├── product-design.md             # Phase 2 UI layout, interactions, accessibility
+│   ├── product-design.md             # Essential frontend layout, interactions, accessibility
 │   ├── performance.md               # Workloads, targets, token/cost/latency benchmarks
 │   ├── operations.md                # Release, backup/restore, monitoring, resume
 │   └── learning/
@@ -657,7 +657,7 @@ m3-weekly-pulse-groww/
     └── runs/<execution-id>/         # Pulse, validation, delivery status, run summary
 ```
 
-Python package subdirectories will need package markers as appropriate; the tree abbreviates these. Generate the selected dependency lockfile during setup, not by hand. Phase 2 UI/chat/priority/action modules are deliberately not scaffolded until their detailed contracts are defined.
+Python package subdirectories will need package markers as appropriate; the tree abbreviates these. Generate the selected dependency lockfile during setup, not by hand. Essential frontend/API code and optional chat/priority/action modules are added when their respective contracts are defined. The frontend is required for project completion; optional modules are not.
 
 Raw source responses are transient in-memory inputs because of reviewer privacy requirements. The normalized snapshot is the canonical sanitized evidence. Each analyzed run references a snapshot ID and analysis/model/prompt/theme versions; it does not duplicate all source reviews. Persistent state lives under `data/state/`, while presentation/validation/delivery outputs live under `artifacts/runs/`. Future stage folders are created only when implemented. The current snapshot ID is `2026-11-29_172943`; migration preserved all six dataset files byte-for-byte and moved the existing key without regenerating references.
 
@@ -672,7 +672,7 @@ These paths are planned until created. Keep a document focused on decisions/exam
 | `evaluation.md` and `evals/` | Dataset versions, human labels, rubrics, thresholds, quality baselines, and regressions. | Initial themes/pulse in phases 3–4, extended with each analytical feature. |
 | `edge-cases.md` | Scenario → expected result/status → test/eval reference, covering inputs, privacy, evidence, budgets, source coverage, and external failures. | Start in phases 1–2; expand in phases 4–8 and chat. |
 | `memory-design.md` | Durable run/delivery state, sanitized evidence history, cache keys/invalidation, retention, recovery, and later conversation scope. | Initial state in phase 1, cache in phase 3, recovery in 7–8, chat in 13. |
-| `ux-flows.md` | Configure inputs → preview → inspect → deliver → understand status → recover, plus stakeholder reading and later dashboard/chat journeys. | CLI phases 1–2, pulse/delivery phases 4–7, Phase 2 UI later. |
+| `ux-flows.md` | Configure inputs → preview → inspect → deliver → understand status → recover, plus stakeholder reading and later dashboard/chat journeys. | CLI foundation, essential frontend F01–F08, and optional Phase 2 extensions later. |
 | `product-design.md` | Visual layout, navigation, components, empty/loading/error states, accessibility, and UI prototypes. | Before implementing the Phase 2 dashboard/chat; the primary CLI needs clear UX but no full visual design system. |
 
 Memory is not automatically an agent memory service: the initial implementation uses SQLite and sanitized artifacts. Cached results are derived data, not authoritative instructions. Conversation memory, if needed for chat, must be bounded, separated by user/session, and unable to bypass evidence freshness, access scope, or token limits.
@@ -695,3 +695,10 @@ A successful local preview demonstrates analysis, not full project completion. P
 ## Current runtime layout
 
 Attempts now live under `data/archive/analyzed/` and `data/archive/runs/`. Current navigation is `data/analyzed/current`, and explicit validated weekly exports live under `data/pulse/`. Historic paths remain compatibility links; source/database identities are unchanged. See [layout guide](project-layout.md).
+
+
+## Frontend hosting direction — December 13, 2026
+
+The user requires frontend design, implementation and deployment as project essentials, separate from Product Phase 2, with Vercel as the preferred hosting candidate. Essential frontend F01 first defines product UX, a responsive prototype and API contracts. Next.js/TypeScript/Tailwind on Vercel is proposed; a separate Python API/job service on Railway reuses current M3 services and needs its own persistent state. The existing Workspace MCP service remains separate. This replaces the earlier Streamlit-only candidate; no frontend or application API is deployed yet.
+
+The browser reads reports/evidence/status and submits bounded authenticated requests. Long jobs and SQLite/effect history live in the persistent backend rather than a frontend request or ephemeral filesystem. Keep provider/MCP secrets server-side. Exact reviewed-operation boundaries, recipient limits and duplicate protection remain authoritative in the backend. Select identity/roles, deployment ownership and recovery before shared exposure. See [frontend roadmap](frontend-roadmap.md) for F01–F08 and acceptance evidence.

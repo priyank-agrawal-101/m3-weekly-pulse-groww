@@ -54,6 +54,38 @@ MIGRATIONS = (
         "('PREPARED','IN_FLIGHT','CONFIRMED','UNKNOWN','FAILED')), "
         "outcome TEXT, error_code TEXT)",
     ),
+    (
+        "CREATE TABLE doc_effects (report_key TEXT NOT NULL, operation TEXT NOT NULL "
+        "CHECK(operation IN ('create','replace')), payload_hash TEXT NOT NULL, "
+        "operation_key TEXT NOT NULL, request TEXT NOT NULL, state TEXT NOT NULL "
+        "CHECK(state IN ('PREPARED','IN_FLIGHT','CONFIRMED','UNKNOWN','FAILED')), "
+        "outcome TEXT, error_code TEXT, body_verified INTEGER NOT NULL DEFAULT 0, "
+        "PRIMARY KEY(report_key,operation))",
+    ),
+    (
+        "CREATE TABLE gmail_drafts (report_key TEXT PRIMARY KEY, "
+        "payload_hash TEXT NOT NULL, "
+        "operation_key TEXT NOT NULL, request TEXT NOT NULL, state TEXT NOT NULL "
+        "CHECK(state IN ('PREPARED','IN_FLIGHT','CONFIRMED','UNKNOWN','FAILED')), "
+        "outcome TEXT, error_code TEXT)",
+    ),
+    (
+        "CREATE TABLE gmail_sends (report_key TEXT PRIMARY KEY, "
+        "draft_id TEXT NOT NULL, "
+        "payload_hash TEXT NOT NULL, operation_key TEXT NOT NULL, "
+        "request TEXT NOT NULL, "
+        "state TEXT NOT NULL CHECK(state IN "
+        "('PREPARED','IN_FLIGHT','CONFIRMED','UNKNOWN','FAILED')), "
+        "outcome TEXT, error_code TEXT)",
+    ),
+    (
+        "CREATE TABLE weekly_workflows (report_key TEXT PRIMARY KEY, "
+        "identity TEXT NOT NULL, packages TEXT NOT NULL)",
+    ),
+    (
+        "CREATE TABLE IF NOT EXISTS recovery_guard "
+        "(id INTEGER PRIMARY KEY CHECK(id=1), reason TEXT NOT NULL)",
+    ),
 )
 
 
@@ -71,6 +103,51 @@ class Store:
 
     def close(self) -> None:
         self.connection.close()
+
+    def recovery_required(self) -> bool:
+        return (
+            self.connection.execute("SELECT 1 FROM recovery_guard").fetchone()
+            is not None
+        )
+
+    def require_write_ready(self) -> None:
+        if self.recovery_required():
+            raise ValueError("RESTORED_STATE_RECONCILIATION_REQUIRED")
+
+    def acknowledge_recovery(self) -> None:
+        # Operator acknowledgement after reconciling external history, never automatic.
+        with self.connection:
+            self.connection.execute("DELETE FROM recovery_guard")
+
+    def weekly_workflow(self, report_key: str) -> dict[str, Any]:
+        row = self.connection.execute(
+            "SELECT * FROM weekly_workflows WHERE report_key=?", (report_key,)
+        ).fetchone()
+        if row is None:
+            raise ValueError("WORKFLOW_NOT_FOUND")
+        return {
+            "identity": json.loads(row["identity"]),
+            "packages": json.loads(row["packages"]),
+        }
+
+    def prepare_workflow(self, report_key: str, identity: dict[str, Any]) -> None:
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO weekly_workflows VALUES (?, ?, '{}') "
+                "ON CONFLICT(report_key) DO NOTHING",
+                (report_key, json.dumps(identity, sort_keys=True)),
+            )
+            if self.weekly_workflow(report_key)["identity"] != identity:
+                raise ValueError("WORKFLOW_WEEK_CONFLICT")
+
+    def workflow_package(self, report_key: str, stage: str, path: Path) -> None:
+        with self.connection:
+            packages = self.weekly_workflow(report_key)["packages"]
+            packages[stage] = str(path.resolve())
+            self.connection.execute(
+                "UPDATE weekly_workflows SET packages=? WHERE report_key=?",
+                (json.dumps(packages, sort_keys=True), report_key),
+            )
 
     def _migrate(self) -> None:
         # Serialize schema inspection and updates across processes.
@@ -164,13 +241,15 @@ class Store:
     def prepare_document(
         self, report_key: str, payload_hash: str, operation_key: str
     ) -> dict[str, Any]:
+        self.require_write_ready()
         with self.connection:
             self.connection.execute(
                 "INSERT INTO doc_publications "
                 "(report_key,payload_hash,operation_key,state) "
-                "VALUES (?,?,?,'PREPARED') "
+                "SELECT ?,?,?,'PREPARED' WHERE NOT EXISTS "
+                "(SELECT 1 FROM doc_effects WHERE report_key=?) "
                 "ON CONFLICT(report_key) DO NOTHING",
-                (report_key, payload_hash, operation_key),
+                (report_key, payload_hash, operation_key, report_key),
             )
             row = self.document_publication(report_key)
             if (
@@ -191,6 +270,7 @@ class Store:
         return result
 
     def claim_document(self, report_key: str, payload_hash: str) -> None:
+        self.require_write_ready()
         with self.connection:
             changed = self.connection.execute(
                 "UPDATE doc_publications SET state='IN_FLIGHT' "
@@ -220,6 +300,278 @@ class Store:
             ).rowcount
             if changed != 1:
                 raise ValueError("DOC_DISPATCH_REQUIRED")
+
+    def document_effect(self, report_key: str, operation: str) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            "SELECT * FROM doc_effects WHERE report_key=? AND operation=?",
+            (report_key, operation),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["request"] = json.loads(row["request"])
+        result["outcome"] = json.loads(row["outcome"]) if row["outcome"] else None
+        result["body_verified"] = bool(row["body_verified"])
+        return result
+
+    def prepare_document_effect(
+        self,
+        report_key: str,
+        operation: str,
+        payload_hash: str,
+        operation_key: str,
+        request: dict[str, Any],
+    ) -> dict[str, Any]:
+        self.require_write_ready()
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO doc_effects "
+                "(report_key,operation,payload_hash,operation_key,request,state) "
+                "SELECT ?,?,?,?,?, 'PREPARED' WHERE NOT EXISTS "
+                "(SELECT 1 FROM doc_publications WHERE report_key=?) "
+                "ON CONFLICT(report_key,operation) DO NOTHING",
+                (
+                    report_key,
+                    operation,
+                    payload_hash,
+                    operation_key,
+                    json.dumps(request, sort_keys=True),
+                    report_key,
+                ),
+            )
+            row = self.document_effect(report_key, operation)
+            if row is None:
+                raise ValueError("DOC_EXISTING_PUBLICATION")
+            if (
+                row["payload_hash"] != payload_hash
+                or row["operation_key"] != operation_key
+                or row["request"] != request
+            ):
+                raise ValueError("DOC_WEEK_CONFLICT")
+            return row
+
+    def claim_document_effect(
+        self, report_key: str, operation: str, payload_hash: str
+    ) -> None:
+        self.require_write_ready()
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE doc_effects SET state='IN_FLIGHT' "
+                "WHERE report_key=? AND operation=? AND payload_hash=? "
+                "AND state='PREPARED'",
+                (report_key, operation, payload_hash),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("DOC_ALREADY_DISPATCHED_OR_CHANGED")
+
+    def finish_document_effect(
+        self,
+        report_key: str,
+        operation: str,
+        outcome: dict[str, Any] | None,
+        error: str | None = None,
+        definitive: bool = False,
+    ) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE doc_effects SET state=?,outcome=?,error_code=? "
+                "WHERE report_key=? AND operation=? AND state='IN_FLIGHT'",
+                (
+                    "CONFIRMED" if outcome else "FAILED" if definitive else "UNKNOWN",
+                    json.dumps(outcome) if outcome else None,
+                    error,
+                    report_key,
+                    operation,
+                ),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("DOC_DISPATCH_REQUIRED")
+
+    def verify_document_effect(self, report_key: str) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE doc_effects SET body_verified=1 "
+                "WHERE report_key=? AND operation='replace' AND state='CONFIRMED'",
+                (report_key,),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("DOC_CONFIRMATION_REQUIRED")
+
+    def email_draft(self, report_key: str) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            "SELECT * FROM gmail_drafts WHERE report_key=?", (report_key,)
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["request"] = json.loads(row["request"])
+        result["outcome"] = json.loads(row["outcome"]) if row["outcome"] else None
+        return result
+
+    def prepare_email_draft(
+        self,
+        report_key: str,
+        payload_hash: str,
+        operation_key: str,
+        request: dict[str, Any],
+        revise_prepared: bool = False,
+    ) -> None:
+        self.require_write_ready()
+        with self.connection:
+            if revise_prepared:
+                self.connection.execute(
+                    "UPDATE gmail_drafts SET payload_hash=?,operation_key=?,request=? "
+                    "WHERE report_key=? AND state='PREPARED'",
+                    (
+                        payload_hash,
+                        operation_key,
+                        json.dumps(request, sort_keys=True),
+                        report_key,
+                    ),
+                )
+            self.connection.execute(
+                "INSERT INTO gmail_drafts "
+                "(report_key,payload_hash,operation_key,request,state) "
+                "VALUES (?,?,?,?,'PREPARED') ON CONFLICT(report_key) DO NOTHING",
+                (
+                    report_key,
+                    payload_hash,
+                    operation_key,
+                    json.dumps(request, sort_keys=True),
+                ),
+            )
+            row = self.email_draft(report_key)
+            if (
+                not row
+                or row["payload_hash"] != payload_hash
+                or row["operation_key"] != operation_key
+                or row["request"] != request
+            ):
+                raise ValueError("GMAIL_WEEK_CONFLICT")
+
+    def claim_email_draft(self, report_key: str, payload_hash: str) -> None:
+        self.require_write_ready()
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE gmail_drafts SET state='IN_FLIGHT' "
+                "WHERE report_key=? AND payload_hash=? AND state='PREPARED'",
+                (report_key, payload_hash),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("GMAIL_ALREADY_DISPATCHED_OR_CHANGED")
+
+    def finish_email_draft(
+        self,
+        report_key: str,
+        outcome: dict[str, Any] | None,
+        error: str | None = None,
+        definitive: bool = False,
+    ) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE gmail_drafts SET state=?,outcome=?,error_code=? "
+                "WHERE report_key=? AND state='IN_FLIGHT'",
+                (
+                    "CONFIRMED" if outcome else "FAILED" if definitive else "UNKNOWN",
+                    json.dumps(outcome) if outcome else None,
+                    error,
+                    report_key,
+                ),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("GMAIL_DISPATCH_REQUIRED")
+
+    def email_send(self, report_key: str) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            "SELECT * FROM gmail_sends WHERE report_key=?", (report_key,)
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["request"] = json.loads(row["request"])
+        result["outcome"] = json.loads(row["outcome"]) if row["outcome"] else None
+        return result
+
+    def prepare_email_send(
+        self,
+        report_key: str,
+        payload_hash: str,
+        operation_key: str,
+        request: dict[str, Any],
+    ) -> None:
+        self.require_write_ready()
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO gmail_sends "
+                "(report_key,draft_id,payload_hash,operation_key,request,state) "
+                "VALUES (?,?,?,?,?,'PREPARED') ON CONFLICT(report_key) DO NOTHING",
+                (
+                    report_key,
+                    request["draft_id"],
+                    payload_hash,
+                    operation_key,
+                    json.dumps(request, sort_keys=True),
+                ),
+            )
+            row = self.email_send(report_key)
+            if (
+                not row
+                or row["payload_hash"] != payload_hash
+                or row["operation_key"] != operation_key
+                or row["request"] != request
+            ):
+                raise ValueError("GMAIL_SEND_WEEK_CONFLICT")
+
+    def claim_email_send(self, report_key: str, payload_hash: str) -> None:
+        self.require_write_ready()
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE gmail_sends SET state='IN_FLIGHT' "
+                "WHERE report_key=? AND payload_hash=? AND state='PREPARED'",
+                (report_key, payload_hash),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("GMAIL_SEND_ALREADY_DISPATCHED_OR_CHANGED")
+
+    def finish_email_send(
+        self,
+        report_key: str,
+        outcome: dict[str, Any] | None,
+        error: str | None = None,
+        definitive: bool = False,
+    ) -> None:
+        with self.connection:
+            changed = self.connection.execute(
+                "UPDATE gmail_sends SET state=?,outcome=?,error_code=? "
+                "WHERE report_key=? AND state='IN_FLIGHT'",
+                (
+                    "CONFIRMED" if outcome else "FAILED" if definitive else "UNKNOWN",
+                    json.dumps(outcome) if outcome else None,
+                    error,
+                    report_key,
+                ),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("GMAIL_DISPATCH_REQUIRED")
+
+    def reconcile_email(
+        self, report_key: str, operation: str, outcome: dict[str, Any]
+    ) -> None:
+        table = {"draft": "gmail_drafts", "send": "gmail_sends"}[operation]
+        with self.connection:
+            changed = self.connection.execute(
+                f"UPDATE {table} SET state='CONFIRMED',outcome=?,error_code=NULL "
+                "WHERE report_key=? AND state IN ('PREPARED','IN_FLIGHT','UNKNOWN')",
+                (json.dumps(outcome), report_key),
+            ).rowcount
+            if changed != 1:
+                row = (
+                    self.email_draft(report_key)
+                    if operation == "draft"
+                    else self.email_send(report_key)
+                )
+                if not row or row["state"] != "CONFIRMED":
+                    raise ValueError("GMAIL_RECONCILIATION_CONFLICT")
 
     def save_review(self, review: Review) -> None:
         # Phase 2 owns privacy validation and import provenance before this API.
@@ -279,6 +631,16 @@ def restore(source: Path, destination: Path) -> None:
             tables.extend(["analysis_cache", "analyses", "assignments"])
         if backup.execute("PRAGMA user_version").fetchone()[0] >= 4:
             tables.append("doc_publications")
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 5:
+            tables.append("doc_effects")
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 6:
+            tables.append("gmail_drafts")
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 7:
+            tables.append("gmail_sends")
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 8:
+            tables.append("weekly_workflows")
+        if backup.execute("PRAGMA user_version").fetchone()[0] >= 9:
+            tables.append("recovery_guard")
         for table in tables:
             backup.execute(f"SELECT * FROM {table} LIMIT 0")
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -287,6 +649,14 @@ def restore(source: Path, destination: Path) -> None:
         try:
             with sqlite3.connect(destination) as target:
                 backup.backup(target)
+                target.execute(
+                    "CREATE TABLE IF NOT EXISTS recovery_guard "
+                    "(id INTEGER PRIMARY KEY CHECK(id=1), reason TEXT NOT NULL)"
+                )
+                target.execute(
+                    "INSERT OR REPLACE INTO recovery_guard VALUES "
+                    "(1, 'RESTORED_STATE_RECONCILIATION_REQUIRED')"
+                )
         except Exception:
             destination.unlink()
             raise

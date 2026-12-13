@@ -50,6 +50,68 @@ def main() -> int:
         help="private credential file; read only for model/MCP commands",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+    secondary = sub.add_parser(
+        "secondary-analysis",
+        help="local weekly comparisons, sentiment and Product/Growth supporting report",
+    )
+    secondary.add_argument("analysis_id")
+    secondary.add_argument("--previous-analysis")
+    secondary.add_argument("--reviewed-labels", type=Path)
+    secondary.add_argument("--minimum-reviews", type=int, default=20)
+    trend = sub.add_parser(
+        "trend-pulse", help="prepare a validated local trend draft; never republish"
+    )
+    trend.add_argument("source", type=Path)
+    trend.add_argument("--previous-analysis", required=True)
+    trend.add_argument(
+        "--store", choices=["google_play", "app_store"], default="google_play"
+    )
+    trend.add_argument("--minimum-reviews", type=int, default=20)
+    secondary_candidates = sub.add_parser(
+        "secondary-eval-candidates",
+        help="export fixed unlabeled secondary evaluation cases",
+    )
+    secondary_candidates.add_argument("analysis_id")
+    secondary_candidates.add_argument("destination", type=Path)
+    secondary_candidates.add_argument("--size", type=int, default=60)
+    secondary_candidates.add_argument("--exclude-dataset", type=Path)
+    secondary_eval = sub.add_parser(
+        "evaluate-secondary",
+        help="score reviewed sentiment/journey/request labels with exact source checks",
+    )
+    secondary_eval.add_argument("dataset", type=Path)
+    secondary_eval.add_argument("labels", type=Path)
+    secondary_eval.add_argument("--output", type=Path, required=True)
+    secondary_eval.add_argument("--baseline", type=Path)
+    secondary_eval.add_argument(
+        "--review-kind", choices=["human", "assistant"], default="human"
+    )
+    sub.add_parser(
+        "health", help="inspect local freshness, coverage and recovery signals"
+    )
+    acknowledgement = sub.add_parser(
+        "acknowledge-recovery",
+        help="release restored-state guard after external reconciliation",
+    )
+    acknowledgement.add_argument("--confirm-reconciled", action="store_true")
+    weekly_run = sub.add_parser(
+        "run-weekly",
+        help="start reviewed delivery from a validated pulse; no model calls",
+    )
+    weekly_run.add_argument("source", type=Path)
+    weekly_run.add_argument("--to", action="append", required=True)
+    sub.add_parser(
+        "inspect-weekly", help="inspect local delivery checkpoints"
+    ).add_argument("report_key")
+    weekly_resume = sub.add_parser(
+        "resume-weekly", help="prepare next review or execute one reviewed action"
+    )
+    weekly_resume.add_argument("report_key")
+    weekly_resume.add_argument("--reviewed-package", type=Path)
+    weekly_resume.add_argument(
+        "--confirm-action",
+        choices=["create-doc", "replace-doc", "create-draft", "send-draft"],
+    )
     sub.add_parser("check-config")
     preflight = sub.add_parser(
         "mcp-preflight",
@@ -82,6 +144,57 @@ def main() -> int:
         action="store_true",
         help="confirm the exact prepared Doc/tab/text after reviewing the package",
     )
+    weekly = sub.add_parser(
+        "prepare-weekly-doc", help="prepare a reviewed weekly Doc creation package"
+    )
+    weekly.add_argument("source", type=Path)
+    weekly.add_argument("--output", type=Path)
+    for command, help_text in {
+        "preview-weekly-doc": "preview creation and filling; never write",
+        "create-weekly-doc": "create the reviewed empty Doc once",
+        "prepare-doc-update": "read the created Doc and prepare a reviewed revision",
+        "preview-doc-update": "preview the reviewed revision replacement",
+        "publish-doc-update": "fill the reviewed Doc and check exact body text",
+        "verify-weekly-doc": "retry body verification without writing",
+    }.items():
+        command_parser = sub.add_parser(command, help=help_text)
+        command_parser.add_argument("package", type=Path)
+        if command == "create-weekly-doc":
+            command_parser.add_argument("--confirm-create", action="store_true")
+        if command == "publish-doc-update":
+            command_parser.add_argument("--confirm-replace", action="store_true")
+    email = sub.add_parser(
+        "prepare-email", help="prepare the validated pulse and confirmed Doc link"
+    )
+    email.add_argument("source", type=Path)
+    email.add_argument(
+        "--to",
+        action="append",
+        default=[],
+        help="intended recipient; repeat for multiple recipients",
+    )
+    email.add_argument("--output", type=Path)
+    email.add_argument(
+        "--revise-prepared",
+        action="store_true",
+        help="explicitly replace an undispatched draft intent",
+    )
+    for name in ("preview-email-draft", "preview-email-send", "create-email-draft"):
+        email_command = sub.add_parser(name)
+        email_command.add_argument("package", type=Path)
+        if name == "create-email-draft":
+            email_command.add_argument("--confirm-create-draft", action="store_true")
+    for name in (
+        "prepare-saved-draft-send",
+        "preview-saved-draft-send",
+        "send-saved-draft",
+        "inspect-email-draft",
+        "inspect-email-send",
+    ):
+        saved_command = sub.add_parser(name)
+        saved_command.add_argument("package", type=Path)
+        if name == "send-saved-draft":
+            saved_command.add_argument("--confirm-send", action="store_true")
     sub.add_parser("preview", help="record a foundation checkpoint; no analysis yet")
     sub.add_parser("import-reviews", help="sanitize exports and select reporting data")
     discovery = sub.add_parser(
@@ -236,6 +349,377 @@ def main() -> int:
             print(json.dumps(result))
             return 0
         store = Store(settings.database)
+        if args.command == "secondary-eval-candidates":
+            from groww_pulse.analysis.secondary import load_snapshot
+            from groww_pulse.analysis.secondary_evaluation import (
+                write_secondary_candidates,
+            )
+
+            result = write_secondary_candidates(
+                load_snapshot(store, settings, args.analysis_id),
+                args.destination,
+                args.size,
+                args.exclude_dataset,
+            )
+            print(json.dumps(result))
+            return 0
+        if args.command == "evaluate-secondary":
+            from groww_pulse.analysis.secondary_evaluation import (
+                evaluate_secondary_files,
+            )
+
+            result = evaluate_secondary_files(
+                args.dataset, args.labels, args.output, args.review_kind, args.baseline
+            )
+            print(json.dumps(result))
+            return 0 if result["passed"] else 3
+        if args.command == "trend-pulse":
+            from groww_pulse.reporting.trends import make_trend_pulse
+
+            result = make_trend_pulse(
+                store,
+                settings,
+                args.source,
+                args.previous_analysis,
+                args.store,
+                args.minimum_reviews,
+            )
+            print(json.dumps(result))
+            return 0 if result["status"] == "LOCAL_TREND_DRAFT" else 3
+        if args.command == "secondary-analysis":
+            from groww_pulse.analysis.secondary import run_secondary
+
+            result = run_secondary(
+                store,
+                settings,
+                args.analysis_id,
+                args.previous_analysis,
+                args.reviewed_labels,
+                args.minimum_reviews,
+            )
+            print(
+                json.dumps(
+                    {
+                        k: result[k]
+                        for k in (
+                            "status",
+                            "week",
+                            "output_dir",
+                            "label_count",
+                            "cache_hits",
+                            "model_calls",
+                            "external_writes",
+                            "duration_seconds",
+                        )
+                    }
+                    | {
+                        "comparisons": {
+                            k: {"status": v["status"], "reasons": v["reasons"]}
+                            for k, v in result["comparisons"].items()
+                        }
+                    }
+                )
+            )
+            return 0
+        if args.command == "health":
+            from groww_pulse.operations import health
+
+            result = health(store, settings)
+            print(json.dumps(result))
+            return 3 if result["status"] == "HEALTH_BLOCKED" else 0
+        if args.command == "acknowledge-recovery":
+            if not args.confirm_reconciled:
+                print(
+                    json.dumps(
+                        {"error": "EXTERNAL_RECONCILIATION_CONFIRMATION_REQUIRED"}
+                    ),
+                    file=sys.stderr,
+                )
+                return 2
+            store.acknowledge_recovery()
+            print(
+                json.dumps(
+                    {"status": "RECOVERY_ACKNOWLEDGED", "external_writes": False}
+                )
+            )
+            return 0
+        if args.command in {"run-weekly", "inspect-weekly", "resume-weekly"}:
+            from groww_pulse.delivery import inspect_weekly, resume_weekly, start_weekly
+
+            try:
+                if args.command == "run-weekly":
+                    initial = start_weekly(store, settings, args.source, args.to)
+                    result = asyncio.run(
+                        resume_weekly(
+                            store, settings, initial["report_key"], args.env_file
+                        )
+                    )
+                elif args.command == "inspect-weekly":
+                    result = inspect_weekly(store, settings, args.report_key)
+                else:
+                    result = asyncio.run(
+                        resume_weekly(
+                            store,
+                            settings,
+                            args.report_key,
+                            args.env_file,
+                            args.confirm_action,
+                            args.reviewed_package,
+                        )
+                    )
+            except ValueError as exc:
+                code = str(exc)
+                print(
+                    json.dumps(
+                        {
+                            "error": code
+                            if code.isupper() and code.replace("_", "").isalnum()
+                            else "WORKFLOW_INVALID"
+                        }
+                    ),
+                    file=sys.stderr,
+                )
+                return 2
+            print(json.dumps(result))
+            return (
+                3
+                if result["status"] == "WORKFLOW_BLOCKED"
+                or result.get("operation_error")
+                else 0
+            )
+        if args.command == "prepare-weekly-doc":
+            from groww_pulse.integrations.weekly_docs import prepare_weekly_document
+
+            result = prepare_weekly_document(store, settings, args.source, args.output)
+            print(json.dumps(result))
+            return 0 if result["status"] == "DOC_CREATE_PREPARED" else 3
+        if args.command in {
+            "preview-weekly-doc",
+            "create-weekly-doc",
+            "prepare-doc-update",
+            "preview-doc-update",
+            "publish-doc-update",
+            "verify-weekly-doc",
+        }:
+            from groww_pulse.integrations.weekly_docs import (
+                WeeklyDocs,
+                load_update_package,
+                load_weekly_package,
+            )
+
+            if settings.workspace_mcp is None:
+                print(json.dumps({"error": "MCP_NOT_CONFIGURED"}), file=sys.stderr)
+                return 2
+            if (args.command == "create-weekly-doc" and not args.confirm_create) or (
+                args.command == "publish-doc-update" and not args.confirm_replace
+            ):
+                print(
+                    json.dumps(
+                        {
+                            "error": "DOC_CONFIRMATION_REQUIRED",
+                            "hint": "Review the exact package before confirming.",
+                        }
+                    ),
+                    file=sys.stderr,
+                )
+                return 2
+            manifest, request, text = load_weekly_package(store, settings, args.package)
+            update = None
+            if args.command in {
+                "preview-doc-update",
+                "publish-doc-update",
+                "verify-weekly-doc",
+            }:
+                update = load_update_package(store, args.package, manifest, text)
+            mode = {
+                "preview-weekly-doc": "preview",
+                "create-weekly-doc": "create",
+                "prepare-doc-update": "prepare-update",
+                "preview-doc-update": "preview-update",
+                "publish-doc-update": "update",
+                "verify-weekly-doc": "verify",
+            }[args.command]
+            result = asyncio.run(
+                WeeklyDocs(
+                    settings.workspace_mcp,
+                    store,
+                    manifest,
+                    request,
+                    text,
+                    mode,
+                    args.package,
+                    settings.output_dir,
+                    update,
+                ).run(args.env_file)
+            )
+            destination = (
+                settings.output_dir / "weekly-doc-checks" / uuid4().hex / "result.json"
+            )
+            destination.parent.mkdir(parents=True, mode=0o700)
+            with destination.open("x") as stream:
+                destination.chmod(0o600)
+                stream.write(json.dumps(result, indent=2) + "\n")
+            print(
+                json.dumps(
+                    {
+                        key: value
+                        for key, value in result.items()
+                        if key != "tool_schemas"
+                    }
+                    | {"evidence_path": str(destination)}
+                )
+            )
+            return (
+                0
+                if result["status"]
+                in {
+                    "DOC_WEEKLY_PREVIEW_READY",
+                    "DOC_CREATE_CONFIRMED",
+                    "DOC_UPDATE_PREPARED",
+                    "DOC_UPDATE_PREVIEW_READY",
+                    "DOC_UPDATE_CONFIRMED",
+                }
+                and not result.get("warning")
+                and (
+                    result["status"] != "DOC_UPDATE_CONFIRMED"
+                    or result.get("body_verified") is True
+                )
+                else 3
+            )
+        if args.command == "prepare-email":
+            from groww_pulse.integrations.gmail import prepare_email
+
+            result = prepare_email(
+                store, settings, args.source, args.to, args.output, args.revise_prepared
+            )
+            print(json.dumps(result))
+            return 0 if result["status"] == "GMAIL_DRAFT_PREPARED" else 3
+        if args.command in {
+            "preview-email-draft",
+            "preview-email-send",
+            "create-email-draft",
+        }:
+            from groww_pulse.integrations.gmail import GmailDraft, load_email
+
+            if settings.workspace_mcp is None:
+                print(json.dumps({"error": "MCP_NOT_CONFIGURED"}), file=sys.stderr)
+                return 2
+            if args.command == "create-email-draft" and not args.confirm_create_draft:
+                print(
+                    json.dumps({"error": "GMAIL_CONFIRMATION_REQUIRED"}),
+                    file=sys.stderr,
+                )
+                return 2
+            manifest, request = load_email(store, settings, args.package)
+            mode = {
+                "preview-email-draft": "preview-draft",
+                "preview-email-send": "preview-send",
+                "create-email-draft": "create-draft",
+            }[args.command]
+            result = asyncio.run(
+                GmailDraft(settings.workspace_mcp, store, manifest, request, mode).run(
+                    args.env_file
+                )
+            )
+            destination = (
+                settings.output_dir / "email-checks" / uuid4().hex / "result.json"
+            )
+            destination.parent.mkdir(parents=True, mode=0o700)
+            with destination.open("x") as stream:
+                destination.chmod(0o600)
+                stream.write(json.dumps(result, indent=2) + "\n")
+            print(
+                json.dumps(
+                    {
+                        key: value
+                        for key, value in result.items()
+                        if key != "tool_schemas"
+                    }
+                    | {"evidence_path": str(destination)}
+                )
+            )
+            return (
+                0
+                if result["status"]
+                in {
+                    "GMAIL_DRAFT_PREVIEW_READY",
+                    "GMAIL_SEND_PREVIEW_READY",
+                    "GMAIL_DRAFT_CONFIRMED",
+                }
+                and not result.get("warning")
+                else 3
+            )
+        if args.command in {
+            "prepare-saved-draft-send",
+            "preview-saved-draft-send",
+            "send-saved-draft",
+            "inspect-email-draft",
+            "inspect-email-send",
+        }:
+            from groww_pulse.integrations.gmail import (
+                SavedDraftSend,
+                load_email,
+                load_saved_send,
+                prepare_saved_send,
+            )
+
+            if args.command == "prepare-saved-draft-send":
+                print(json.dumps(prepare_saved_send(store, settings, args.package)))
+                return 0
+            if settings.workspace_mcp is None:
+                print(json.dumps({"error": "MCP_NOT_CONFIGURED"}), file=sys.stderr)
+                return 2
+            if args.command == "send-saved-draft" and not args.confirm_send:
+                print(
+                    json.dumps({"error": "GMAIL_CONFIRMATION_REQUIRED"}),
+                    file=sys.stderr,
+                )
+                return 2
+            manifest, request = load_email(store, settings, args.package)
+            send = (
+                load_saved_send(store, manifest, request, args.package)
+                if args.command in {"send-saved-draft", "inspect-email-send"}
+                else None
+            )
+            mode = {
+                "preview-saved-draft-send": "preview",
+                "send-saved-draft": "send",
+                "inspect-email-draft": "status-draft",
+                "inspect-email-send": "status-send",
+            }[args.command]
+            result = asyncio.run(
+                SavedDraftSend(
+                    settings.workspace_mcp, store, manifest, request, mode, send
+                ).run(args.env_file)
+            )
+            destination = (
+                settings.output_dir / "saved-draft-checks" / uuid4().hex / "result.json"
+            )
+            destination.parent.mkdir(parents=True, mode=0o700)
+            with destination.open("x") as stream:
+                destination.chmod(0o600)
+                stream.write(json.dumps(result, indent=2) + "\n")
+            print(
+                json.dumps(
+                    {
+                        key: value
+                        for key, value in result.items()
+                        if key != "tool_schemas"
+                    }
+                    | {"evidence_path": str(destination)}
+                )
+            )
+            return (
+                0
+                if result["status"]
+                in {
+                    "GMAIL_SAVED_SEND_PREVIEW_READY",
+                    "GMAIL_SENT_CONFIRMED",
+                    "GMAIL_DRAFT_CONFIRMED",
+                }
+                and not result.get("warning")
+                else 3
+            )
         if args.command == "prepare-doc":
             from groww_pulse.integrations.google_docs import prepare_document
 

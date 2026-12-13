@@ -8,6 +8,8 @@ These are agreed roadmap items, not implemented features. Detailed thresholds, i
 
 ## 2. Scope boundary
 
+**Frontend design, implementation, API integration and deployment are project essentials.** F01–F08 form a primary-completion track, independent of Product Phase 2 P01–P05. Next is F01 design/API refinement; see [frontend roadmap](frontend-roadmap.md).
+
 Primary delivery already includes the balanced 250-word pulse, real quotes, grounded actions, Google Docs publication, and automatic Gmail sending through MCP. The required "What's working well" section is primary, not deferred to the positive-experience enhancement.
 
 Basic privacy, validation, deduplication, anonymous traceability, no-data handling, durable checkpoints, and duplicate-send protection remain essential before live delivery. The secondary entries below expand those foundations; moving their details here does not postpone essential controls. Evals, resource budgets, recovery, and release checks remain mandatory engineering gates in the implementation plan.
@@ -25,6 +27,8 @@ Basic privacy, validation, deduplication, anonymous traceability, no-data handli
 | S07 | Recurring positive-experience discovery | 3–4 primary positive evidence; 10 deeper analysis. |
 
 ## 4. Secondary feature details
+
+**Implementation status — December 13, 2026:** S02/S03/S05/S06/S07 software is implemented in v0.10.0 as local supporting analytics. Comparisons retain source/provenance limits, candidate groups retain exact anonymous references, and all opportunities are hypotheses. Independent labels and team/roadmap acceptance remain separate gates. See [usage and validation](secondary-analytics.md).
 
 ### S01 — Data quality and traceability
 
@@ -118,3 +122,13 @@ The intended decision loop is: **review evidence → suggested priority → team
 When a feature reaches implementation, record its ID, user problem, expected outcome, scope, dependencies, typed data contracts, UX flow, edge cases, evaluation examples, performance/token budget, and acceptance checks. Include privacy/access controls where relevant and the demonstration needed to call it complete.
 
 Track status as planned, in refinement, implementing, evaluated, or complete. Do not assign completion solely because source files exist. Keep requirement changes here aligned with the scope summary in the problem statement and phase tasks in the implementation plan.
+
+
+## Recipient entry — user requirement, December 13, 2026
+
+The frontend must let the user enter one to at most five recipient email addresses. Show add/remove controls, prevent a sixth entry, and validate missing/invalid/duplicate addresses before preparing the email. Preserve the reviewed recipient list through draft creation and saved-draft sending. Enforce the same 1–5 boundary in M3 and the production server; the UI must not widen allowlists or enable write gates automatically. Recipient details remain private. This requirement is recorded for the frontend phase; no frontend is claimed implemented by the CLI validation change.
+
+
+## Frontend and hosting — user requirement, December 13, 2026
+
+A designed, implemented, integrated and deployed responsive frontend is required for essential M3 project completion. It is not Product Phase 2. Core views cover overview/pulse, trends/sentiment, Product/Growth evidence, run history and recipient/delivery settings; P01/P02 follow their contracts. Design navigation, components, accessibility and loading/empty/error/uncertain states before coding. Vercel is the proposed frontend destination. Define/verify the API/jobs, persistent state, identity and operational ownership separately. Deployment does not resolve unattended delivery, Doc access or independent-quality gates. Track F01–F08 in the [frontend roadmap](frontend-roadmap.md).

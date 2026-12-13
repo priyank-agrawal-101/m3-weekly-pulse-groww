@@ -164,7 +164,9 @@ def make_pulse(
         week_end=start + timedelta(days=6),
         eligible_reviews=metrics["eligible"],
         processed_reviews=metrics["processed"],
-        coverage_note="Public store samples have incomplete coverage.",
+        coverage_note=document.get(
+            "coverage_note", "Public store samples have incomplete coverage."
+        ),
         themes=[
             ThemeSummary(
                 theme_id=t["theme_id"],

@@ -19,6 +19,8 @@ def render_text(pulse: Pulse) -> str:
         else "Top themes"
     )
     lines.extend(f"- {t.name}: {t.count} ({t.share:.1%})." for t in pulse.themes)
+    if pulse.trend_note:
+        lines.extend(["Weekly comparison", pulse.trend_note])
     lines.extend(["What's working well", pulse.working_well, "Review evidence"])
     lines.extend(f"[{i}] “{q.quote}”" for i, q in enumerate(pulse.quotes, 1))
     lines.append("Next actions")

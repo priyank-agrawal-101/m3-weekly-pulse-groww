@@ -40,3 +40,17 @@ No analysis or evaluation command creates a pulse, document or email.
 ## Phase 5 local pulse
 
 Run `agent-pulse ANALYSIS_ID --allow-provisional`, optionally with a saved `--replay` file for offline IDE mechanics. Read the top themes, valued experience and proposed actions in `pulse.txt`; inspect anonymous evidence and tools in `trace.json`. An explicit FAILED/stop reason leaves earlier drafts available. No document or email appears until later connector phases. [Detailed commands](agent.md).
+
+
+## Essential frontend flows — F01
+
+These are design tasks, not implemented screens. Start with the project owner; define team roles before shared access. Detailed tasks are in [frontend-roadmap.md](frontend-roadmap.md).
+
+1. Select a completed week/store scope → see coverage and current pulse → expand anonymous quote/action evidence.
+2. Open comparisons/sentiment → see counts/denominators → inspect available changes or the reason a comparison is unavailable.
+3. Open Product/Growth insights → inspect request/positive-experience groups → follow evidence without treating proposals as accepted work.
+4. Open run history → inspect progress/results → resume only supported steps; uncertain effects route to reconciliation.
+5. Add 1–5 recipients → validate duplicates/invalid input → prepare a supported report/Doc/email operation → review its exact target/content → confirm → inspect its recorded outcome. Recipient entry must not change server gates/allowlists. Unattended delivery remains unavailable until separately implemented/authorized.
+Optional later, under Product Phase 2 P01/P02: select/accept a proposal and record team owner/status/history. This is not a dependency of the essential frontend.
+
+F01 must specify desktop/mobile navigation, loading/empty/error/provisional states, keyboard/focus and accessible form errors. Implementation then connects the real API; preview/production hosting follows validation. Show Doc recipient-access limitations until verified, keep private recipient details out of shared caches, and keep settings/technical details out of the ordinary report-reading flow.

@@ -1,8 +1,14 @@
 # Groww Weekly Review Pulse — Phase-wise Implementation Plan
 
-## Current implementation — December 12, 2026
+## Current implementation — December 13, 2026
 
-User-directed IDE completion now includes a source-first AI review, 16 audited corrections, all 685 reviews accounted for, and a validated 125-word pulse. This is a separate review pass by the same assistant, not independent human acceptance. See [IDE quality report](../phase-reports/phase5-ide-quality-report.md). Groq dynamic tools were tested; its final response was quota blocked. No further Groq calls are required for the selected local IDE workflow. Phase 6's local document package is prepared. The user has now selected their Railway-hosted Google Workspace MCP server; readiness and unauthenticated denial were checked, but authenticated discovery, Google account access and external publication remain unverified. The earlier [Phase 6 report](../phase-reports/phase6-report.md) records the pre-selection status; the updated integration plan below supersedes its setup dependency description.
+**Next task:** Essential frontend F02 authenticated API/durable jobs and F04 persistent settings/reviewed operations. F01 product/UX design and the local data contract are documented; F03 has a working responsive Next.js interface against saved W48/W49 evidence. The user requires frontend design, implementation and deployment as project essentials, separate from Product Phase 2, with Vercel as the preferred candidate. Proposed: Next.js frontend on Vercel and a separate persistent Python API/job service on Railway, retaining the current Workspace MCP. No frontend/API deployment is claimed. See [frontend roadmap](frontend-roadmap.md), [product design](product-design.md) and [local frontend](../frontend/README.md).
+
+Phases 9–10 software is now implemented in **M3 v0.10.0 / unchanged schema 9**, with 242 passing tests. A local supporting report reuses W48/W49 primary assignments and generates exact scoped comparisons, five sentiment labels, independent journey/feedback fields, eight candidate request groups and five positive-experience groups. Google Play comparison is provisional, with the W48 pre-week-end snapshot/provenance limits; Apple and combined-store comparisons are unavailable. A separate validated 160-word trend draft leaves the published 132-word report intact. Thirty-one source-first assistant tuning cases pass after refinements; 60 disjoint cases await independent labels. See [Phase 9](../phase-reports/phase9-report.md), [Phase 10](../phase-reports/phase10-report.md) and [secondary analytics](secondary-analytics.md). No new model call or Google/email write occurred.
+
+M3 v0.8.0 / schema 9 now includes reviewed weekly delivery coordination, stale-backup recovery fencing and local health signals. All 208 tests, lint/format/type/build checks pass. Phase 8's local engineering, evaluation-candidate/audit, recovery and benchmark work is verified; independent semantic labels, full server-volume restoration and unattended authorization remain pending. See [Phase 8 report](../phase-reports/phase8-report.md).
+
+The selected W49 report is a validated 132-word pulse covering all 793 eligible reviews for November 30–December 6. Its analysis combines saved Groq/policy assignments with source-first IDE review of 175 deferred reviews, not independent human acceptance. Apple returned an empty feed; sample coverage is incomplete. The user-approved new-week create/replace/body-readback pilot passed, followed by zero-request replay and AI-assisted one-page/private-owner inspection. The approved server read fix is deployed at `0ce5bbcbf288239949f498a0ecb398c41e3c2943`. Global dry run and all write gates are restored. Existing W48 Doc/email history is preserved; no W49 Gmail draft/email was created or sent. Additional recipient access remains unverified. See [Phase 6C report](../phase-reports/phase6c-report.md) and [operations](operations.md).
 
 ### Selected Google Workspace MCP — December 12, 2026
 
@@ -12,7 +18,7 @@ User-directed IDE completion now includes a source-first AI review, 16 audited c
 - **Observed readiness:** `GET /readyz` returned HTTP 200 with `{"status":"ok"}`. Source checks storage/credential-file loading and SQLite access; missing Google credentials are a valid preview-only state. This does not establish Google authorization or tool availability.
 - **Observed access control:** unauthenticated `GET /mcp` returned HTTP 401, `UNAUTHORIZED`, with `Bearer realm="google-workspace-mcp"`. Bearer mode is indicated by that challenge; confirm deployed settings during setup. No authenticated MCP calls or Google writes were made for this plan update. The deployed code revision has not been matched to the inspected repository commit.
 
-The five tools below are documented and registered in the inspected source. Their deployed `tools/list` schemas and results must still be captured during Phase 6.
+The five tools below are documented and registered in the inspected source. Their deployed `tools/list` schemas and forced-preview results were captured in Phase 6A. The Phase 6C extensions and Phase 7 saved-draft/status tools are now deployed; their latest verification is recorded in the phase reports.
 
 | Tool | Documented inputs | Supported behavior and M3 boundary |
 | --- | --- | --- |
@@ -30,7 +36,7 @@ Results contain JSON text and `structuredContent`; a result with `status: error`
 
 ## Current output navigation
 
-The selected report is [2026-W48.md](../data/pulse/2026-W48.md), with matching JSON and HTML. Current analysis is under `data/analyzed/current`; historical attempts live in `data/archive/`. [Layout guide](project-layout.md) explains compatibility paths and export; [project conventions](project-conventions.md) records the reusable standard. Classification behavior and the approved pulse content are unchanged.
+The selected report is [2026-W49.md](../data/pulse/2026-W49.md), with matching JSON and HTML. Current analysis is under `data/analyzed/current`; historical attempts live in `data/archive/`. [Layout guide](project-layout.md) explains compatibility paths and export; [project conventions](project-conventions.md) records the reusable standard. Policy/taxonomy versions are preserved; current pointers select the explicitly exported W49 result and W48 history remains available.
 
 ## 1. Purpose and how to use this plan
 
@@ -45,8 +51,7 @@ versioned caching, shared budgets and human-label evaluation. Live verification
 and human acceptance gates are tracked in [phase3-report.md](../phase-reports/phase3-report.md).
 Phase 3 is not accepted solely because software checks pass. Phase 4 pulse generation and Phase 5 agent software are locally verified; independent
 quality acceptance and live agent evaluation remain pending. A Railway Google Workspace
-MCP server is selected; authenticated setup and the documented capability gaps are
-the next Phase 6–7 dependencies. Selection/readiness do not mean delivery is complete.
+MCP connection and approved existing-Doc append pilot passed. M3 integrates the deployed Docs and saved-draft extensions. The reviewed new-week publication passed; independent quality/access acceptance, full recovery and unattended authorization remain dependencies. Selection/readiness do not mean delivery is complete.
 
 Work through one phase at a time. Before coding a component, explain its purpose and inspect the relevant inputs. At the end, demonstrate the output, run appropriate checks, and record the learning and decisions. Create further files only as their responsibilities become necessary; do not scaffold the entire target repository at once.
 
@@ -69,11 +74,12 @@ Implementation phase numbers are sequencing labels. The product's **Phase 2** sc
 | 8 | Reliability and expanded evaluation | Secondary | Evaluated recovery, reruns, privacy, and quality behavior. |
 | 9 | Weekly trends and sentiment | Secondary | Theme and product/theme sentiment comparisons with coverage caveats. |
 | 10 | Product / Growth analysis | Secondary | Journey mapping, feature-request tracking, and recurring positive experiences. |
+| F01–F08 | Essential frontend, API integration and deployment | Primary / project essentials | Responsive report/evidence/recipient/run workflow, persistent backend and verified production hosting. |
 | 11 | Prioritization and action dashboard | Product Phase 2 | Explainable proposals and team-managed actions linked to evidence. |
 | 12 | Emerging issues and release comparisons | Product Phase 2 | Evidence-backed flags and contextual before/after release reports. |
 | 13 | Team chatbot | Product Phase 2 | Read-only answers with review references, periods, and limitations. |
 
-**Milestones:** local pulse after phase 5; primary end-to-end delivery after phase 7; secondary reporting after phase 10; Product Phase 2 features after their individual acceptance checks.
+**Milestones:** local pulse after phase 5; backend delivery after phase 7; secondary reporting after phase 10; essential project completion also requires F01–F08 frontend/API/production delivery. Product Phase 2 features follow their individual acceptance checks.
 
 Minimum privacy, evidence checks, checkpoints, and duplicate-send protection must exist before live delivery. Phase 8 expands them; it does not defer essential safeguards until after email sending. Basic deduplication and traceability are likewise implemented early because accurate counts and authentic quotes depend on them.
 
@@ -343,6 +349,8 @@ Offline replay verifies these mechanics; live model quality and the final baseli
 
 ### 6C. Close the full-publication capability gaps
 
+**Implementation status — December 13, 2026:** selected server v0.2.0 is locally implemented in `mcp-server-learning` (the `google-workspace-mcp` repository): empty-Doc creation with exact-title policy and stable key, allowlisted/account-scoped body/revision readback, and destructive plain-body replacement guarded by the approved revision. All 135 server tests, TypeScript, lint and build pass. Authenticated local HTTP/stdio discovery exposes eight tools. The user approved deployment: commit `3af43a7cfe5c544ccdfa5e243cb18ce2f69c92d5` is active on Railway. Authenticated runtime discovery captured all eight schemas; all five forced previews and validated Google authorization passed before and after an explicit restart (9 HTTP requests each, 4.752/4.607 seconds). Global dry run is on, all five write gates are off, provisioning is closed, and no Google write occurred. M3 v0.6.1 now uses those schemas in separate reviewed create/update operations, with schema-5 durable week guards and exact body readback. All 155 M3 tests and a real-report forced preview passed (6 HTTP requests, 3.037 seconds); the already-confirmed 2026-W48 report was protected from republication. A newly validated week or explicitly agreed test workflow is needed for the next live pilot. Creation and replacement need separate durable client intents and a logical-week mapping. Formatting/page count and recipient access remain manual verification limits; full Phase 6 acceptance is pending. See [Phase 6C report](../phase-reports/phase6c-report.md).
+
 1. Extend the selected MCP server, in its own repository, for weekly Doc creation and controlled replacement/update if the original automatic workflow is retained. Add body readback, formatting/layout and access-inspection capabilities as needed, with server-side authorization and idempotency tests; otherwise record manual verification limits explicitly.
 2. Discover the extended runtime schemas before implementing adapter calls. Add no invented create/update tool names or bespoke Google REST fallback to M3.
 3. Align any proposed existing-Doc/manual workflow change with `problemStatement.md`, `architecture.md`, `mcpIntegration.md` and UX/acceptance documents before treating it as full completion. The pilot alone does not change the primary scope.
@@ -358,13 +366,15 @@ Offline replay verifies these mechanics; live model quality and the final baseli
 - [x] Google authorization is validated after encrypted provisioning; Docs capability is available for the pilot.
 - [x] Canonical pulse preparation, scoped Docs adapter, payload conflicts, atomic claims, replay and unknown-outcome recovery pass offline checks.
 - [x] A real selected pulse is appended through MCP to a permitted existing Doc, with confirmed reference/URL and AI-assisted visual content/layout/owner-access findings; additional recipient access remains unverified.
-- [ ] Same-key reruns avoid duplicate append; changed content and unknown outcomes stop before Gmail.
+- [x] Same-key reruns avoid duplicate append; changed content and unknown outcomes stop before Gmail (live confirmed replay; offline conflict/recovery checks).
 - [ ] Connection/result limits, publication timing and confirmed operation state are recorded and preserved across restarts.
 - [ ] Missing automatic create/update capabilities are implemented and verified, or a narrower workflow is explicitly agreed and documented. An append pilot is reported separately from full Phase 6 acceptance.
 
 ## 10. Phase 7 — Gmail draft workflow, sending, and full weekly run
 
-**Depends on:** Phase 6 publication, Gmail authorization, a configured allowed recipient and approved live-action policy. The current five-tool server permits draft creation and direct new-message sending, but does not meet the recorded-draft sending requirement.
+**Depends on:** Phase 6 publication, Gmail authorization, a configured allowed recipient and approved live-action policy. The deployed ten-tool server now supports recorded-draft sending and bounded local operation status; the reviewed live recorded-draft pilot passed; full automatic-delivery acceptance remains pending.
+
+**Implementation status — December 13, 2026:** server v0.3.0 implements/deploys `gmail_send_draft` and read-only operation status with account/draft duplicate reservations. M3 v0.7.1 integrates saved-draft send preparation, explicit sending and hash/reference-checked read-only reconciliation, with schema-7 logical-week send checkpoints. All 145 server tests and 185 M3 tests/type/lint/build checks pass. Authenticated ten-tool runtime discovery and the final real-report forced send preview/status check passed (6 HTTP requests, 3.314 seconds), with Google validated and all write gates off. Preview verification made no draft/send writes. The user-approved live draft-create → saved-draft-send pilot is now confirmed, followed by zero-request replay and matching read-only server status after restoration. All temporary Gmail settings are restored, with the requested five-recipient cap retained. M3 v0.7.2 now coordinates reviewed delivery from a validated pulse with durable package pointers, a per-week writer lock and local inspect/resume. All 194 M3 tests pass, including complete mocked delivery and restored uncertain-send checks; real W48 state replay on an isolated copy uses zero requests. Full automatic authorization/quality/recovery/recipient-access gates remain. See [Phase 7 report](../phase-reports/phase7-report.md).
 
 ### Work
 
@@ -400,6 +410,8 @@ Primary delivery remains incomplete if only a preview/draft exists, a required c
 
 ## 11. Phase 8 — Expand reliability, quality, and evaluation
 
+**Implementation status — December 13, 2026:** local engineering work is complete in M3 v0.8.0: schema-9 stale-backup fencing, schema-8 restore validation, health signals, 14 expanded tests, 60 fresh unlabeled evaluation candidates, all-review group audit, five-run real import benchmarks and exact 793-hit cache revalidation. All 208 M3 tests pass. A real database/key/configuration bundle restored with histories intact and writes fenced. The separate approved W49 Docs pilot and deployed read fix passed. Independent semantic labels, live-inference targets and full server `/data` restoration remain acceptance dependencies; see [Phase 8 report](../phase-reports/phase8-report.md).
+
 **Depends on:** phase 7 baseline delivery behavior. Address an essential safety/correctness gap immediately when found rather than waiting for this phase.
 
 ### Work
@@ -421,13 +433,15 @@ Primary delivery remains incomplete if only a preview/draft exists, a required c
 
 ### Exit checks
 
-- [ ] Evaluated defects and their fixes are documented with representative evidence.
+- [x] Evaluated engineering defects and their fixes are documented with representative evidence; semantic quality acceptance remains separate.
 - [ ] Quality exclusions and evidence selection show no unexamined preference for positive/negative or longer English-language reviews.
-- [ ] Recovery exercises preserve truthful state and avoid blind duplicate writes; remaining connector limitations are explicit.
+- [x] Local recovery exercises preserve truthful state and avoid blind duplicate writes; remaining server restoration limitations are explicit.
 - [ ] Measured optimizations meet quality thresholds and agreed runtime/resource targets, with benchmark scope and sample limits disclosed.
-- [ ] Restored/rolled-back state is reconciled safely; monitoring and the operator guide cover expected failure/recovery cases.
+- [x] Restored local state is fenced pending external reconciliation; compatible rollback, monitoring and the operator guide cover expected failures. Full server restoration remains pending.
 
 ## 12. Phase 9 — Add weekly comparisons and sentiment
+
+**Software status — December 13, 2026:** implemented/verified in v0.10.0 with scoped counts/percentage-point changes, explicit unavailable reasons, conservative/reviewed sentiment, product/per-theme denominators, versioned cache/evaluation and a 160-word local trend draft. All 242 tests pass. Google Play output remains provisional because source timing/coverage and primary provenance limit interpretation; independent labels remain pending. See [Phase 9 report](../phase-reports/phase9-report.md).
 
 **Depends on:** phase 3 stable taxonomy, phase 8 evaluation foundation, and comparable current/prior-week data. Lack of sufficient history produces unavailable comparisons rather than fabricated trends.
 
@@ -452,6 +466,8 @@ Primary delivery remains incomplete if only a preview/draft exists, a required c
 
 ## 13. Phase 10 — Add Product / Growth insights
 
+**Software status — December 13, 2026:** implemented/verified in v0.10.0 with independent journey/overlapping feedback fields, versioned candidate request groups, current/historical positive experiences and anonymous source-grounded hypotheses. The five-theme taxonomy is preserved. Local combined/separate fields agree; no combined-model optimization is enabled. Team acceptance of grouping/opportunities and independent semantic labels remain pending. See [Phase 10 report](../phase-reports/phase10-report.md).
+
 **Depends on:** phases 8–9 evidence, evaluation, and historical reporting.
 
 ### Work
@@ -473,22 +489,40 @@ Primary delivery remains incomplete if only a preview/draft exists, a required c
 - [ ] Positive-experience history supports the pulse without substituting historical praise for current-week evidence.
 - [ ] Metrics and opportunities are inspectable hypotheses, not claimed funnel measurements or accepted roadmap decisions.
 
+## Essential frontend and deployment — F01–F08
+
+This is **primary project scope**, not Product Phase 2. The frontend must be designed, built, connected to the application API, validated and deployed before essential project completion. The earlier placement under Phase 11 was incorrect; P01/P02 are optional later enhancements.
+
+- **F01 — Next:** product/UX design, responsive wireframes/prototype, navigation, states and API contracts; create `product-design.md` before UI coding.
+- **F02–F04:** persistent Python API/jobs, Next.js frontend, report/analytics/evidence/run views, recipient entry and currently supported reviewed-operation controls.
+- **F05:** responsive, accessible end-to-end user/task validation with real data and safe recovery.
+- **F06–F08:** Vercel preview, reviewed production deployment and operational completion/demo, with persistent backend state.
+
+Next.js/TypeScript/Tailwind on Vercel and a separate Python API/job service on Railway remain proposed hosting choices. The current Workspace MCP stays separate. Authentication, persistence and long-job boundaries are essential release work. See [frontend roadmap](frontend-roadmap.md).
+
+### Essential frontend completion checks
+
+- [ ] Core responsive screens expose report/evidence/analytics/run status and 1–5 recipient controls with loading, empty, failure and uncertainty states.
+- [ ] An authenticated API reuses existing services, source caveats and publication/send/recovery guards.
+- [ ] A working preview and production frontend connect to a persistent backend; long jobs do not depend on Vercel filesystem/request lifetime.
+- [ ] The real essential workflow, accessibility, operations and compatible rollback are demonstrated.
+
 ## 14. Phase 11 — Product Phase 2: priorities and action dashboard
 
-**Depends on:** secondary analytical outputs. Define UI/data contracts and detailed acceptance checks before implementing this feature.
+**Depends on:** existing analytical outputs and the essential frontend/API foundation. This phase adds P01/P02 priorities and team action management to that interface; it does not own or postpone the essential frontend.
 
 ### Work
 
 1. Agree visible configurable prioritization factors: frequency, observed severity, change, and evidence quality. Add effort/business-impact inputs only when supplied by the team or another verified data source.
 2. Build explanations tied to metrics and review references; preserve uncertainty and allow team overrides.
 3. Define action records with proposed/accepted distinction, owner, status, expected outcome, related theme version, source evidence, and edit history.
-4. Build a local dashboard showing issues, valued experiences, suggested priorities, accepted actions, and subsequent feedback trends.
+4. Extend the essential frontend with issues, valued experiences, suggested priorities, accepted actions and subsequent feedback trends.
 5. Keep team input authoritative for ownership and status. Review trends alone cannot establish that an action improved business outcomes.
-6. For a shared deployment, define identity, authorization, hosting, and access controls before exposure. A local Streamlit candidate does not by itself solve multi-user access.
+6. For a shared deployment, define identity, authorization, hosting, and access controls before exposure. A rendered frontend does not by itself solve multi-user access.
 7. Make access controls, operational ownership, recovery, readable status/errors, and responsive bounded data queries release gates for a shared dashboard. Evaluate user task completion and performance against the chosen deployment workload.
 8. Refine P01/P02 in `feature-requests.md` and create `docs/product-design.md` before UI coding: dashboard layout, navigation, visual hierarchy, components, accessibility, and loading/empty/error states. Update `ux-flows.md` with action acceptance/editing and evidence inspection, then validate a small prototype.
 
-**Candidate files:** refinements to `docs/feature-requests.md`, `docs/product-design.md`, `docs/ux-flows.md`, `product/prioritization.py`, `product/actions.py`, `ui/dashboard.py`, action models/storage migrations, and meaningful scoring/state tests. Final module names depend on the chosen UI design.
+**Candidate files:** P01/P02 requirement/design refinements, `product/prioritization.py`, `product/actions.py`, action models/storage and extensions to the essential frontend/API with meaningful scoring/state tests.
 
 **Learning checkpoint:** compare a model explanation with a calculated score and a human override. Explain the boundary between recommendations and recorded team decisions.
 
@@ -553,7 +587,7 @@ Primary delivery remains incomplete if only a preview/draft exists, a required c
 - Phases 1–5 can progress while Google access is unresolved, using real reviews when available and labeled fixtures for local mechanics.
 - Phase 6 starts with authenticated Railway discovery and an allowed existing-Doc append pilot; full publication requires the documented create/update and verification gaps to be resolved. Phase 7 requires send-existing-draft capability, recipient configuration and explicit alignment of automatic-delivery approval policy.
 - Weekly comparisons require enough comparable data, not merely elapsed project time.
-- Product Phase 2 features require their own detailed contracts; they are not prerequisites for primary completion.
+- Product Phase 2 P01–P05 features require their own contracts and are not prerequisites for primary completion. The essential F01–F08 frontend/API/deployment track is a primary-completion requirement.
 - Account setup or a missing external capability is an unresolved dependency, not evidence that a phase passed. Continue unaffected work and record the actual limit.
 
 ### Files to create progressively
@@ -588,5 +622,4 @@ Design and reference documentation belongs in `docs/`. Keep phase completion and
 
 Do not mark a phase complete solely because its files exist. Completion requires
 demonstrated behavior and exit checks. Phases 0–2 are verified; Phase 3 software
-is implemented with live/human acceptance tracked in its report. No document
-publication or email sending has been performed.
+is implemented with live/human acceptance tracked in its report. The reviewed existing-Doc append and saved-draft send pilots are confirmed. Full new-week publication and automatic delivery acceptance remain pending.

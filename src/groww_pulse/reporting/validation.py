@@ -98,6 +98,7 @@ def validate_pulse(
     for text in [
         pulse.working_well,
         pulse.coverage_note,
+        *([pulse.trend_note] if pulse.trend_note else []),
         *(a.text for a in pulse.actions),
         *(q.quote for q in pulse.quotes),
     ]:
