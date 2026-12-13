@@ -1,7 +1,7 @@
 # Public reports and visitor email delivery
 
-Implemented locally on December 13, 2026. Hosting changes and live Gmail delivery
-have not been performed by this implementation. The earlier completion backlog
+Implemented on December 13, 2026. Public browsing is deployed and verified;
+current email rollout status is recorded in the deployment plan. The earlier completion backlog
 is on hold; the narrow visitor-email queue is included in this change.
 
 ## Access and behavior
@@ -81,7 +81,8 @@ The companion implementation is in
 [`deploy/workspace-report-email.patch`](../deploy/workspace-report-email.patch),
 against Workspace commit `0ce5bbcbf288239949f498a0ecb398c41e3c2943`. Apply it in a
 separate checkout of `priyank-agrawal-101/google-workspace-mcp`, verify it, commit
-there and deploy that service. This M3 implementation has not pushed that repository.
+there and deploy that service. The implementation and sender-profile fix have since been pushed there; the
+patch still applies against the recorded original base.
 
 ```sh
 git apply --check '/absolute/path/to/m3-weekly-pulse-groww/deploy/workspace-report-email.patch'
@@ -101,7 +102,7 @@ Configure these **private connector variables**, without altering owner gates:
 | `M3_VISITOR_MCP_TOKEN` | New 32 random bytes in base64url; distinct from existing MCP/admin tokens |
 | `M3_VISITOR_HASH_SECRET` | Stable private random secret, at least 32 characters |
 | `M3_VISITOR_PUBLIC_ORIGIN` | `https://m3-weekly-pulse-groww.vercel.app` |
-| `M3_VISITOR_SENDER_EMAIL` | `priyank0993@gmail.com`; readiness verifies the connected Gmail identity |
+| `M3_VISITOR_SENDER_EMAIL` | `priyank0993@gmail.com`; readiness verifies the connected Gmail identity, using the compose-authorized profile read when token information omits email |
 | `M3_VISITOR_DB` | New file on the existing connector's own persistent volume |
 
 Provision the new connector file once, with visitor delivery still disabled, from

@@ -41,10 +41,10 @@ index a8fe44d..4f64da7 100644
      return drained;
 diff --git a/src/m3-report-email.ts b/src/m3-report-email.ts
 new file mode 100644
-index 0000000..72629ed
+index 0000000..1af478a
 --- /dev/null
 +++ b/src/m3-report-email.ts
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,179 @@
 +/** Isolated M3 capability. Owner MCP tools, gates and allowlists stay unchanged. */
 +import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 +import { openSync, closeSync, chmodSync } from 'node:fs';
@@ -54,7 +54,7 @@ index 0000000..72629ed
 +import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 +import { toNodeHandler } from '@modelcontextprotocol/node';
 +import type { Config } from './config.js';
-+import { GoogleAuth, type AuthProvider } from './auth/oauth.js';
++import { GoogleAuth, type AuthProvider, type AuthSession } from './auth/oauth.js';
 +import { createCredentialStore } from './auth/store-factory.js';
 +import { GoogleWorkspace, type WorkspaceApi } from './google/workspace.js';
 +import { prepareEmail, composeEmail } from './preparation/email.js';
@@ -117,10 +117,24 @@ index 0000000..72629ed
 +    const row = this.db.prepare('SELECT * FROM visitor_deliveries WHERE key=?').get(key) as Row | undefined;
 +    return row ? this.receipt(row) : { operation_state: 'not_found' };
 +  }
++  private async assertSender(session: AuthSession): Promise<void> {
++    let email = session.email;
++    if (!email) {
++      // Gmail compose already permits this bounded profile read; no new OAuth scope.
++      const result = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=emailAddress', {
++        headers: {Authorization: 'Bearer ' + session.accessToken}, redirect: 'error',
++        signal: AbortSignal.timeout(this.config.requestTimeoutMs),
++      });
++      if (!result.ok) throw new Error('Cannot verify the connected Gmail identity.');
++      const profile = await result.json() as {emailAddress?: string};
++      email = profile.emailAddress;
++    }
++    if (email?.toLowerCase() !== this.env.M3_VISITOR_SENDER_EMAIL?.toLowerCase())
++      throw new Error('Connected sender does not match the configured owner.');
++  }
 +  async ready(): Promise<Record<string, unknown>> {
 +    const session = await this.auth.authorize('gmail_send_email');
-+    if (session.email?.toLowerCase() !== this.env.M3_VISITOR_SENDER_EMAIL?.toLowerCase())
-+      throw new Error('Connected sender does not match the configured owner.');
++    await this.assertSender(session);
 +    this.db.prepare('SELECT version FROM visitor_meta').get();
 +    return { ready: true };
 +  }
@@ -139,8 +153,7 @@ index 0000000..72629ed
 +    }
 +    // Refresh credentials and compose before committing any provider-dispatch reservation.
 +    const session = await this.auth.authorize('gmail_send_email');
-+    if (session.email?.toLowerCase() !== this.env.M3_VISITOR_SENDER_EMAIL?.toLowerCase())
-+      throw new Error('Connected sender does not match the configured owner.');
++    await this.assertSender(session);
 +    const email = prepareEmail({to: [recipient], subject: `Groww Weekly Review Pulse | ${args.week}`,
 +      body: `${args.markdown}\n\nView this report: ${this.env.M3_VISITOR_PUBLIC_ORIGIN}/reports/${args.week}`},
 +      { ...this.config, maxRecipients: 1 });
@@ -213,10 +226,10 @@ index 0000000..72629ed
 +}
 diff --git a/tests/unit/m3-report-email.test.ts b/tests/unit/m3-report-email.test.ts
 new file mode 100644
-index 0000000..b52487c
+index 0000000..5360867
 --- /dev/null
 +++ b/tests/unit/m3-report-email.test.ts
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,130 @@
 +import { afterEach, expect, it, vi } from 'vitest';
 +import { mkdtempSync, rmSync } from 'node:fs';
 +import { tmpdir } from 'node:os';
@@ -228,7 +241,7 @@ index 0000000..b52487c
 +import { VisitorEmail, initializeVisitorStore, indiaDay, createVisitorMcp } from '../../src/m3-report-email.js';
 +
 +const cleanup: (() => void)[] = [];
-+afterEach(() => { cleanup.splice(0).reverse().forEach(fn => fn()); vi.unstubAllEnvs(); });
++afterEach(() => { cleanup.splice(0).reverse().forEach(fn => fn()); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 +function setup() {
 +  const root = mkdtempSync(join(tmpdir(), 'm3-visitor-'));
 +  cleanup.push(() => rmSync(root, {recursive: true, force: true}));
@@ -335,4 +348,15 @@ index 0000000..b52487c
 +    expect(api.sendEmail).toHaveBeenCalledTimes(1);
 +    expect((await client.callTool({name:'report_email_status',arguments:{operation_key:request.operation_key}})).structuredContent).toMatchObject({operation_state:'succeeded'});
 +  } finally {await client.close();await handle.close();}
++});
++
++it('verifies Gmail profile identity when token information omits email', async () => {
++  const {lane,auth}=setup();
++  auth.authorize.mockResolvedValue({namespace:'account',accessToken:'not-real',scopes:[],email:''});
++  const profile=vi.fn<typeof fetch>(async () => new Response(JSON.stringify({emailAddress:'owner@example.com'}),{headers:{'Content-Type':'application/json'}}));
++  vi.stubGlobal('fetch',profile);
++  expect(await lane.ready()).toEqual({ready:true});
++  expect(profile.mock.calls[0]?.[0]).toBe('https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=emailAddress');
++  profile.mockResolvedValueOnce(new Response(JSON.stringify({emailAddress:'other@example.com'})));
++  await expect(lane.ready()).rejects.toThrow('sender');
 +});

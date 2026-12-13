@@ -202,3 +202,19 @@ HTTPS app origin. Existing Google owner authentication settings were retained.
 The implementation commit is 9ba1bce; main-branch release and hosted verification
 are the next checks. Local Vercel linkage and generated private credentials are
 ignored by Git. Email delivery remains disabled.
+
+## Public production acceptance — December 13, 2026
+
+Main commit b2704a1 deployed successfully to Railway and Vercel. Live checks
+confirmed API health/readiness 200, the public projection with two saved weeks
+and no run/analysis/execution identifiers, anonymous dashboard and W49 report
+pages returning 200, and an anonymous /admin sign-in screen. The public pages
+contained no read token. The existing snapshot survived the service replacement.
+
+The companion connector implementation and sender-profile verification fix were
+pushed to its existing repository (9072c43, then 82147a8). Its latest engineering
+suite has 153 passing tests. Both new private ledgers are provisioned on their
+separate volumes, with the correct service-user ownership. Private visitor
+credentials have been configured while M3 sending remains disabled pending
+connector readiness and the controlled live acceptance test. Owner write gates
+and Google sign-in settings remain unchanged.

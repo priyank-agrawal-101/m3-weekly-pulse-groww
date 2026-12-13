@@ -37,7 +37,7 @@ Workspace commit `0ce5bbcbf288239949f498a0ecb398c41e3c2943`.
   canonical download, public permalinks, hidden administration, mocked email
   confirmation and five public views with accessibility checks. The email journey
   also verifies remaining capacity refresh after submission.
-- Companion Workspace suite: **152 passed**, including a real local MCP HTTP
+- Companion Workspace suite: **153 passed**, including a real local MCP HTTP
   client against the isolated visitor endpoint with mocked Google operations.
   Owner tokens cannot use the visitor lane; its token cannot use owner MCP tools.
   Concurrent dispatch, independent cap, duplicate/restart/uncertain behavior,
@@ -63,3 +63,9 @@ Email remains disabled until both private ledgers, the connector capability and
 matching Gmail sender authorization are configured. A controlled live owner test
 must count toward the daily allowance. Preview must not use Production delivery
 credentials or ledgers. Restored state must be reconciled with sending disabled.
+
+## Subsequent production rollout
+
+Public production acceptance and the separately authorized email rollout are
+recorded in the deployment plan. This report's original local/no-live-write
+statements describe implementation verification before that rollout.
