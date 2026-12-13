@@ -6,9 +6,9 @@ Public Groww reviews → classified themes → evidence-backed weekly pulse.
 
 The latest local report is `data/pulse/2026-W48.md`, with matching HTML and JSON. Generated reports, downloaded reviews and private runtime state are excluded from this public repository.
 
-The validated 125-word pulse covers 685 reviews and includes three themes, three quotes and three proposed actions. User-directed IDE review is complete for the local preview. Google Docs/Gmail publication remains unverified. The review is AI-assisted, not independent human acceptance.
+The validated 125-word pulse covers 685 reviews and includes three themes, three quotes and three proposed actions. User-directed IDE review is complete for the local preview. The approved Google Docs append pilot is confirmed and visually checked; Gmail delivery remains pending. The review is AI-assisted, not independent human acceptance.
 
-Authenticated Railway discovery and three dry-run previews passed. Google authorization remains unresolved. Phase 6B includes validated Doc packages, a scoped adapter and durable append checkpoints; the live pilot needs Google OAuth/provisioning and a dedicated existing Doc. See the [connection guide](docs/mcpIntegration.md).
+Authenticated Railway discovery, Google authorization and all three dry-run previews pass. Encrypted credentials and operation history use a persistent `/data` volume; Google authorization survived the tested redeploy. Provisioning is disabled, global dry run remains on and write gates remain off. Phase 6B includes validated Doc packages, a scoped adapter and durable append checkpoints; the existing-Doc live pilot passed, including saved-result replay with no duplicate append. See the [connection guide](docs/mcpIntegration.md) and [latest Phase 6B findings](phase-reports/phase6b-report.md).
 
 ## Project layout
 

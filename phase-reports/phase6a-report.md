@@ -17,3 +17,8 @@ After the user saved the token, `data/archive/runs/mcp/f4b07d9e66d04636878a73a55
 The resulting status is `MCP_PREVIEW_ONLY`, not full readiness. `google_auth_status` returned `connected: false`, `validation: not_connected`, `AUTH_REQUIRED`, and missing Docs scope. Global dry run is true and all write gates are false. A read-only check of the local server's keyring also found no saved Google credential/refresh record. Google OAuth setup and encrypted provisioning are external prerequisites; the separate admin token/encryption key are not available in M3's environment.
 
 Phase 6B local preparation/adapter/checkpoint work is now documented separately in [phase6b-report.md](phase6b-report.md); live publication is not claimed passed. Phase 6C extensions and Phase 7 sending remain pending. No Google document, draft or email was created by Phase 6A.
+
+
+## December 13 update
+
+Google authorization and encrypted provisioning subsequently passed, including a redeploy persistence check after attaching the `/data` volume. The current result is `MCP_PREFLIGHT_READY`; provisioning is disabled and all Google write gates remain off. See [Phase 6B's latest verification](phase6b-report.md) for evidence and the earlier failed persistence attempt. A ready preflight is not live Docs/Gmail delivery acceptance.

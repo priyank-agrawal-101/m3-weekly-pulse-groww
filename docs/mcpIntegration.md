@@ -6,6 +6,10 @@ The user selected [priyank-agrawal-101/google-workspace-mcp](https://github.com/
 
 Phase 6A is implemented in M3 v0.6.0 using official Python `mcp==2.3.0` and its `httpx2` Streamable HTTP transport. The standalone application connects to `https://google-workspace-mcp-production-2af8bdc2.up.railway.app/mcp`, using public HTTPS rather than Railway's internal port 3000. It does not need a local Node server or model-provider calls.
 
+### Current verification — December 13, 2026
+
+Local Google consent and encrypted Railway provisioning are complete. The selected service now has a persistent volume mounted at `/data`; encrypted Google credentials and SQLite operation history point to that mount. After disabling provisioning and redeploying, M3 returned `MCP_PREFLIGHT_READY` with validated Google access, Docs/Gmail compose scopes and all three forced previews passed. The provisioning endpoint returned HTTP 404 and readiness returned HTTP 200. Global dry run remains true and all Google write gates remain false. The approved existing-Doc append pilot subsequently passed: confirmed publication, saved-result replay with zero further HTTP requests, and AI-assisted visual content/page-layout inspection. The Doc remains private to the owner; additional recipient access is unverified. No draft or email was created. Temporary Docs write settings were restored after the pilot. Earlier December 12 authorization findings below are historical; see the [latest Phase 6B report](../phase-reports/phase6b-report.md).
+
 ### Run the preview-only preflight
 
 Add the existing Railway **backend** `MCP_BEARER_TOKEN` to M3's ignored `.env`, and save the file. Do not use the admin token, Google OAuth tokens, or a credential-bearing URL. Exported values take precedence; the loader reads only the configured token name, performs no shell expansion, and never logs its value.

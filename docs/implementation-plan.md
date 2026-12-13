@@ -332,7 +332,7 @@ Offline replay verifies these mechanics; live model quality and the final baseli
 
 ### 6B. Existing-document append pilot
 
-**Implementation status:** `prepare-doc`, `preview-doc`, explicit `publish-doc`, a scoped Docs adapter and schema-4 durable publication records are implemented and tested against captured deployed schemas. The selected 125-word pulse has a local immutable package with status `DOC_TARGET_REQUIRED`. Live metadata/append still requires Google authorization and a supplied dedicated Doc URL. See [Phase 6B report](../phase-reports/phase6b-report.md).
+**Implementation status:** `prepare-doc`, `preview-doc`, explicit `publish-doc`, a scoped Docs adapter and schema-4 durable publication records are implemented and tested against captured deployed schemas. The selected 125-word pulse was appended to the user-approved dedicated existing Doc on December 13, 2026. Publication is confirmed; same-package replay returned the saved result with zero HTTP requests and no duplicate write. AI-assisted visual inspection checked content and first-page fit; the Doc remains private to its owner. Temporary write settings were restored. Automatic weekly create/update remains Phase 6C work. See [Phase 6B report](../phase-reports/phase6b-report.md).
 
 1. Configure a dedicated, preferably empty Google Doc ID/URL supplied or created manually outside M3. Normalize it, select a tab when needed, and obtain metadata with `google_docs_get_document_info`. Map the reporting week to that stored document reference. The current tool cannot create a weekly document or prove it is empty.
 2. Render the canonical selected pulse as plain text, preserving its content and 250-word validation. Use `separator: none` for a known empty pilot document; choose any separator explicitly because the server does not inspect existing body text. HTML styling is not supported by append.
@@ -355,9 +355,9 @@ Offline replay verifies these mechanics; live model quality and the final baseli
 
 - [x] Standalone Python client and all three forced-preview paths pass offline JSON/SSE integration, refusal and privacy checks.
 - [x] Authenticated Railway discovery and all three previews succeed with sanitized evidence and no external writes.
-- [ ] Google authorization is validated after encrypted provisioning; Docs capability is available for the pilot.
+- [x] Google authorization is validated after encrypted provisioning; Docs capability is available for the pilot.
 - [x] Canonical pulse preparation, scoped Docs adapter, payload conflicts, atomic claims, replay and unknown-outcome recovery pass offline checks.
-- [ ] A real selected pulse is appended through MCP to a permitted existing Doc, with confirmed reference/URL and manual content/layout/access findings.
+- [x] A real selected pulse is appended through MCP to a permitted existing Doc, with confirmed reference/URL and AI-assisted visual content/layout/owner-access findings; additional recipient access remains unverified.
 - [ ] Same-key reruns avoid duplicate append; changed content and unknown outcomes stop before Gmail.
 - [ ] Connection/result limits, publication timing and confirmed operation state are recorded and preserved across restarts.
 - [ ] Missing automatic create/update capabilities are implemented and verified, or a narrower workflow is explicitly agreed and documented. An append pilot is reported separately from full Phase 6 acceptance.
